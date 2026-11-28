@@ -1,18 +1,19 @@
-// Commissioners sync: admin pages + monthly scheduler + the מידע לעם upload endpoint for Apex. Mounted by src/server.js
-// under /sync. Admin pages use the app's own Salesforce sign-in, admins only (ADMIN_USERNAMES, see ai.isAdmin).
+// Commissioners sync: admin pages + the מידע לעם upload endpoint for Apex. Mounted by src/server.js under /sync.
+// Admin pages use the app's own Salesforce sign-in, admins only (ADMIN_USERNAMES, see ai.isAdmin).
+// The list is loaded by hand: an admin uploads the file from the gov.il page (or pastes its link), runs a dry run,
+// settles review items and conflicts, then starts the live run. Nothing runs on a schedule.
 
-import { pool, migrate, getSetting, setSetting } from './db.js';
-import { runSync, currentRun } from './run.js';
+import { createHash } from 'node:crypto';
+import { pool, migrate, getSetting, setSetting, saveUpload, getUpload } from './db.js';
+import { runSync, currentRun, liveAllowed } from './run.js';
 import { recordUrl, SalesforceClient } from './sf.js';
-import { DATASET_URL } from './source.js';
+import { GOVIL_PAGE, MAX_FILE_BYTES, parseListFile, fetchGovilFile } from './source.js';
 import { normName } from './normalize.js';
 import { checkConnections } from './check.js';
 import { migrateOdata, handleUpload, uploadErrorStatus } from './odata.js';
 
 export const B = '/sync';
 const TZ = 'Asia/Jerusalem';
-const SCHEDULE_DAY = Number(process.env.SCHEDULE_DAY || 1);
-const SCHEDULE_HOUR = Number(process.env.SCHEDULE_HOUR || 6);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (d) => (d ? new Date(d).toLocaleString('he-IL', { timeZone: TZ }) : '');
@@ -57,31 +58,53 @@ function stats(s) {
   return `<div class="stats">${items.map(([l, v]) => `<div class="stat"><span class="muted">${l}</span><b>${v ?? 0}</b></div>`).join('')}</div>`;
 }
 
-async function home() {
-  const { rows: runs } = await pool.query('SELECT id, started_at, finished_at, mode, trigger, status, source_modified, summary, error FROM runs ORDER BY id DESC LIMIT 30');
-  const mode = await getSetting('schedule_mode', process.env.SCHEDULE_MODE || 'dry');
+async function home(flash) {
+  const { rows: runs } = await pool.query('SELECT id, started_at, finished_at, mode, trigger, status, upload_id, source_label, summary, error FROM runs ORDER BY id DESC LIMIT 30');
+  const { rows: uploads } = await pool.query(`SELECT u.id, u.uploaded_at, u.uploaded_by, u.filename, u.source_url, u.format, u.file_modified, u.row_count,
+      (SELECT max(r.id) FROM runs r WHERE r.upload_id=u.id AND r.mode='dry' AND r.status IN ('ok','partial')) AS dry_id,
+      (SELECT max(r.id) FROM runs r WHERE r.upload_id=u.id AND r.mode='live') AS live_id
+    FROM uploads u ORDER BY u.id DESC LIMIT 10`);
+  const lastUrl = await getSetting('govil_file_url', '');
   const cur = currentRun();
   const sfOk = new SalesforceClient().configured();
   const last = runs.find((r) => r.status !== 'running');
+  const latest = uploads[0]?.id;
+  const runBtns = (u) => (cur ? '' : `
+  <form method="post" action="${B}/run"><input type="hidden" name="upload" value="${u.id}"><input type="hidden" name="mode" value="dry"><button class="sec">הרצת ניסיון</button></form>
+  ${u.dry_id
+    ? `<form method="post" action="${B}/run" onsubmit="return confirm('הרצה אמיתית כותבת לסיילספורס מקובץ #${u.id}. להמשיך?')"><input type="hidden" name="upload" value="${u.id}"><input type="hidden" name="mode" value="live"><button class="danger">הרצה אמיתית</button></form>`
+    : '<span class="muted">הרצה אמיתית: אחרי הרצת ניסיון</span>'}`);
   return page('ראשי', `
-<div class="card"><div class="row" style="justify-content:space-between">
- <div>מקור: <a href="${DATASET_URL}" target="_blank" rel="noopener">data.gov.il · רשימת הממונים (משרד המשפטים)</a>
-  ${last?.source_modified ? `<span class="muted"> · עודכן במקור: ${esc(fmt(last.source_modified))}</span>` : ''}</div>
- <form method="post" action="${B}/settings" class="row">הרצה חודשית (ב-${SCHEDULE_DAY} לחודש, ${SCHEDULE_HOUR}:00):
-  <select name="schedule_mode">${['off', 'dry', 'live'].map((m) => `<option value="${m}" ${m === mode ? 'selected' : ''}>${{ off: 'כבויה', dry: 'ניסיון בלבד', live: 'אמיתית' }[m]}</option>`).join('')}</select>
-  <button class="sec">שמירה</button></form></div>
+${flash ? `<div class="card ${flash.bad ? 'bad' : 'ok'}">${esc(flash.text)}</div>` : ''}
+<div class="card"><h3 style="margin-top:0">טעינת רשימת הממונים</h3>
+ <p>מקור: <a href="${GOVIL_PAGE}" target="_blank" rel="noopener">gov.il · רשימת הרשויות הציבוריות (היחידה הממשלתית לחופש המידע)</a>.
+ הורידו את קובץ האקסל מ"קבצים מצורפים" בדף והעלו אותו כאן. אין סנכרון אוטומטי: כל קובץ מתחיל בהרצת ניסיון, ורק אחריה אפשר להריץ הרצה אמיתית.</p>
  ${sfOk ? '' : '<p class="bad">חסרים SF_RW_CLIENT_ID / SF_RW_CLIENT_SECRET — אין חיבור לסיילספורס.</p>'}
- <div class="row" style="margin-top:10px">
-  ${cur ? `<span class="warn">הרצה #${cur.id} (${MODE[cur.mode]}) רצה עכשיו: ${esc(cur.step)} — <a href="${B}/admin">רענון</a></span>` : `
-  <form method="post" action="${B}/run"><input type="hidden" name="mode" value="dry"><button>הרצת ניסיון עכשיו</button></form>
-  <form method="post" action="${B}/run" onsubmit="return confirm('הרצה אמיתית כותבת לסיילספורס. להמשיך?')"><input type="hidden" name="mode" value="live"><button class="danger">הרצה אמיתית עכשיו</button></form>`}
- </div></div>
+ <form method="post" action="${B}/upload" enctype="multipart/form-data" class="row"><b>העלאת קובץ:</b>
+  <input type="file" name="file" accept=".xlsx,.csv" required> <button>טעינה</button> <span class="muted">xlsx או csv, עד ${MAX_FILE_BYTES / 1024 / 1024}MB</span></form>
+ <form method="post" action="${B}/upload-url" class="row" style="margin-top:10px"><b>או קישור לקובץ:</b>
+  <input type="text" name="url" dir="ltr" size="70" placeholder="https://www.gov.il/BlobFolder/generalpage/list_of_authorities/he/….xlsx" value="${esc(lastUrl)}" required>
+  <button class="sec">טעינה מ-gov.il</button></form>
+ <p class="muted">את הקישור מעתיקים מהדף (לחיצה ימנית על הקובץ ← "העתקת כתובת הקישור"). שם הקובץ משתנה בכל עדכון.</p>
+ ${cur ? `<p class="warn">הרצה #${cur.id} (${MODE[cur.mode]}) רצה עכשיו: ${esc(cur.step)} — <a href="${B}/admin">רענון</a></p>` : ''}
+</div>
+<div class="card"><h3 style="margin-top:0">קבצים שנטענו</h3>${uploads.length ? `<table><tr><th>#</th><th>נטען</th><th>על ידי</th><th>קובץ</th><th>עודכן בקובץ</th><th>רשויות</th><th>הרצות</th><th></th></tr>
+${uploads.map((u) => `<tr><td>${u.id}</td><td>${fmt(u.uploaded_at)}</td><td>${esc(u.uploaded_by)}</td>
+<td>${u.source_url ? `<a href="${esc(u.source_url)}" target="_blank" rel="noopener" dir="ltr">${esc(u.filename)}</a>` : `<span dir="ltr">${esc(u.filename)}</span>`} <span class="muted">${esc(u.format)}</span></td>
+<td>${esc(fmt(u.file_modified))}</td><td>${u.row_count}</td>
+<td>${u.dry_id ? `<a href="${B}/runs/${u.dry_id}">ניסיון #${u.dry_id}</a>` : ''} ${u.live_id ? `<a href="${B}/runs/${u.live_id}">אמיתית #${u.live_id}</a>` : ''}</td>
+<td><div class="row">${u.id === latest ? runBtns(u) : '<span class="muted">יש קובץ חדש יותר</span>'}</div></td></tr>`).join('')}</table>` : '<p class="muted">עוד לא נטען קובץ.</p>'}</div>
 ${last ? `<div class="card"><h3 style="margin-top:0">הרצה אחרונה #${last.id} · ${MODE[last.mode]}</h3>${stats(last.summary)}<p><a href="${B}/runs/${last.id}">ליומן השינויים ←</a></p></div>` : ''}
-<div class="card"><h3 style="margin-top:0">היסטוריית הרצות</h3><table><tr><th>#</th><th>התחלה</th><th>סוג</th><th>הפעלה</th><th>מצב</th><th>שינויים</th><th>לבדיקה</th><th>פערים</th><th></th></tr>
-${runs.map((r) => `<tr><td>${r.id}</td><td>${fmt(r.started_at)}</td><td>${MODE[r.mode]}</td><td>${r.trigger === 'schedule' ? 'מתוזמנת' : 'ידנית'}</td>
+<div class="card"><h3 style="margin-top:0">היסטוריית הרצות</h3><table><tr><th>#</th><th>התחלה</th><th>סוג</th><th>מקור</th><th>מצב</th><th>שינויים</th><th>לבדיקה</th><th>פערים</th><th></th></tr>
+${runs.map((r) => `<tr><td>${r.id}</td><td>${fmt(r.started_at)}</td><td>${MODE[r.mode]}${r.trigger === 'schedule' ? ' <span class="muted">(מתוזמנת)</span>' : ''}</td><td>${sourceOf(r)}</td>
 <td class="${r.status === 'error' ? 'bad' : r.status === 'ok' ? 'ok' : 'warn'}">${STATUS[r.status] || r.status}${r.error ? ` <span title="${esc(r.error)}">ⓘ</span>` : ''}</td>
 <td>${r.summary?.changes ?? ''}</td><td>${r.summary?.review ?? ''}</td><td>${r.summary?.conflicts ?? ''}</td><td><a href="${B}/runs/${r.id}">יומן</a></td></tr>`).join('')}</table></div>`);
 }
+
+// Runs before the manual flow (28.11.2026) read data.gov.il and have no upload.
+const sourceOf = (r) => (r.upload_id
+  ? `<span dir="ltr">${esc(r.source_label || '')}</span> <span class="muted">(קובץ #${r.upload_id})</span>`
+  : '<span class="muted">data.gov.il</span>');
 
 async function runPage(id, q) {
   const { rows: [run] } = await pool.query('SELECT * FROM runs WHERE id=$1', [id]);
@@ -94,7 +117,7 @@ async function runPage(id, q) {
   const listOf = (arr, f) => (arr?.length ? `<ul>${arr.map(f).join('')}</ul>` : '<p class="muted">אין</p>');
   return page(`הרצה #${id}`, `
 <div class="card"><h3 style="margin-top:0">הרצה #${id} · ${MODE[run.mode]} · ${STATUS[run.status] || run.status}</h3>
-<p class="muted">${fmt(run.started_at)} – ${fmt(run.finished_at)} · מקור עודכן: ${esc(fmt(run.source_modified))}${run.summary?.api_usage ? ` · API: ${esc(run.summary.api_usage)}` : ''}</p>
+<p class="muted">${fmt(run.started_at)} – ${fmt(run.finished_at)} · מקור: ${sourceOf(run)} · עודכן במקור: ${esc(fmt(run.source_modified))}${run.summary?.api_usage ? ` · API: ${esc(run.summary.api_usage)}` : ''}</p>
 ${run.error ? `<pre class="bad" style="white-space:pre-wrap">${esc(run.error)}</pre>` : ''}${stats(run.summary)}</div>
 <div class="card"><div class="row"><b>יומן שינויים</b>
 <a href="${B}/runs/${id}">הכל</a>${counts.map((c) => `<a href="${B}/runs/${id}?kind=${c.kind}&status=${c.status}">${KIND[c.kind]} · ${STATUS[c.status]} (${c.n})</a>`).join(' · ')}
@@ -185,7 +208,7 @@ async function conflictsPage(q) {
   const LABEL = { commissioner: 'ממונה (איש קשר)', 'Contact.Name': 'שם הממונה', 'Contact.Email': 'מייל הממונה', Name: 'שם הרשות', Type: 'סוג', Phone: 'טלפון', Fax: 'פקס', BillingStreet: 'כתובת', FOI_Bank_Details__c: 'פרטי בנק' };
   return page('פערים', `
 <div class="card"><h3 style="margin-top:0">פערים בין סיילספורס לרשימה הרשמית (${rows.length})</h3>
-<p class="muted">שדות ריקים בסיילספורס מתמלאים אוטומטית. כאן מופיעים רק שדות שיש בהם ערך שונה. הרשימה הרשמית עודכנה לאחרונה ב-2023, ולכן ייתכן שהערך בסיילספורס חדש יותר — בדקו את תאריך העדכון שלו.
+<p class="muted">שדות ריקים בסיילספורס מתמלאים אוטומטית. כאן מופיעים רק שדות שיש בהם ערך שונה. ${srcDate ? `הקובץ האחרון עודכן ב-${esc(fmt(srcDate))}; ` : ''}ייתכן שהערך בסיילספורס חדש יותר — בדקו את תאריך העדכון שלו.
 ההחלטה נשמרת לערך הזה מהרשימה; אם הרשימה תשתנה שוב, הפער יחזור לבדיקה.</p>
 <div class="row"><a href="${B}/conflicts">הכל</a>${[...byField].map(([f, n]) => `<a href="${B}/conflicts?field=${encodeURIComponent(f)}">${esc(LABEL[f] || f)} (${n})</a>`).join(' · ')}</div></div>
 <form method="post" action="${B}/conflicts"><div class="card">
@@ -275,7 +298,6 @@ async function importTables(db, tables) {
     const known = new Set(cols.map((c) => c.column_name));
     const keep = tbl.columns.map((c, i) => [c, i]).filter(([c]) => known.has(c));
     if (!keep.length) throw new Error(`${t}: no matching columns`);
-    // the boot already wrote last_scheduled_month; the old value wins
     const conflict = t === 'settings' ? ' ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value' : '';
     const names = keep.map(([c]) => `"${c}"`).join(',');
     let count = 0;
@@ -324,15 +346,41 @@ async function readForm(req) {
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function readBody(req, max) {
+async function readBuffer(req, max) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > max) throw new Error('body too large');
+    if (size > max) throw new Error('הבקשה גדולה מדי');
     chunks.push(c);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
+}
+const readBody = async (req, max) => (await readBuffer(req, max)).toString('utf8');
+
+// multipart/form-data → [{ name, filename, data: Buffer }]. Enough for the one file field of a plain HTML form.
+export function parseMultipart(buf, contentType) {
+  const m = String(contentType || '').match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  if (!m) throw new Error('בקשה לא תקינה (אין boundary)');
+  const delim = Buffer.from(`--${m[1] || m[2]}`);
+  const out = [];
+  let pos = buf.indexOf(delim);
+  while (pos >= 0) {
+    const start = pos + delim.length;
+    if (buf.subarray(start, start + 2).toString() === '--') break; // closing delimiter
+    const next = buf.indexOf(delim, start);
+    if (next < 0) break;
+    const part = buf.subarray(start + 2, next - 2); // drop the CRLF after this delimiter and before the next
+    const he = part.indexOf('\r\n\r\n');
+    if (he >= 0) {
+      const head = part.subarray(0, he).toString('utf8');
+      const disp = head.match(/content-disposition:[^\r\n]*/i)?.[0] || '';
+      const fn = disp.match(/filename="([^"]*)"/i);
+      out.push({ name: disp.match(/\bname="([^"]*)"/i)?.[1], filename: fn ? fn[1].split(/[\\/]/).pop() : null, data: part.subarray(he + 4) });
+    }
+    pos = next;
+  }
+  return out;
 }
 const sendJson = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
 
@@ -370,15 +418,37 @@ export async function handle(req, res, p, url, whoFn) {
 
     if (req.method === 'GET' && p === '/admin') return send(res, 200, await home());
     if (req.method === 'POST' && p === '/run') {
-      const mode = (await readForm(req)).get('mode') === 'live' ? 'live' : 'dry';
-      runSync({ mode, trigger: 'manual' }).catch((e) => console.error('[run] failed', e));
+      const f = await readForm(req);
+      const mode = f.get('mode') === 'live' ? 'live' : 'dry';
+      const uploadId = Number(f.get('upload'));
+      if (currentRun()) return send(res, 409, await home({ bad: true, text: `הרצה #${currentRun().id} כבר רצה` }));
+      if (!uploadId || !(await getUpload(uploadId))) return send(res, 400, await home({ bad: true, text: 'הקובץ לא נמצא' }));
+      if (mode === 'live' && !(await liveAllowed(uploadId))) {
+        return send(res, 400, await home({ bad: true, text: 'הרצה אמיתית אפשרית רק אחרי הרצת ניסיון שהסתיימה על אותו קובץ' }));
+      }
+      runSync({ mode, trigger: 'manual', uploadId }).catch((e) => console.error('[run] failed', e));
       await new Promise((r) => setTimeout(r, 300));
       return redirect(res, B + '/admin');
     }
-    if (req.method === 'POST' && p === '/settings') {
-      const m = (await readForm(req)).get('schedule_mode');
-      if (['off', 'dry', 'live'].includes(m)) await setSetting('schedule_mode', m);
-      return redirect(res, B + '/admin');
+    if (req.method === 'POST' && (p === '/upload' || p === '/upload-url')) {
+      try {
+        let file;
+        if (p === '/upload') {
+          const parts = parseMultipart(await readBuffer(req, MAX_FILE_BYTES + 64 * 1024), req.headers['content-type']);
+          const part = parts.find((x) => x.name === 'file' && x.filename != null);
+          if (!part?.data.length) throw new Error('לא נבחר קובץ');
+          file = { buf: part.data, filename: part.filename };
+        } else {
+          file = await fetchGovilFile((await readForm(req)).get('url'));
+          await setSetting('govil_file_url', file.url);
+        }
+        const parsed = parseListFile(file.buf, file.filename);
+        const id = await saveUpload({ filename: file.filename, sourceUrl: file.url, sha256: createHash('sha256').update(file.buf).digest('hex'),
+          format: parsed.format, fileModified: parsed.lastModified, records: parsed.records, by: who.email });
+        return send(res, 200, await home({ text: `נטען קובץ #${id}: ${parsed.records.length} רשויות. השלב הבא: הרצת ניסיון.` }));
+      } catch (e) {
+        return send(res, 400, await home({ bad: true, text: `הטעינה נכשלה: ${e.message}` }));
+      }
     }
     let m = p.match(/^\/runs\/(\d+)(\.csv)?$/);
     if (req.method === 'GET' && m) {
@@ -417,36 +487,11 @@ export async function handle(req, res, p, url, whoFn) {
   }
 }
 
-// ---------- monthly schedule ----------
-
-function jerusalemParts(d = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false })
-    .formatToParts(d).map((x) => [x.type, x.value]));
-  return { ym: `${parts.year}-${parts.month}`, day: Number(parts.day), hour: Number(parts.hour) };
-}
-
-async function tick() {
-  try {
-    const mode = await getSetting('schedule_mode', process.env.SCHEDULE_MODE || 'dry');
-    if (mode === 'off' || currentRun()) return;
-    const now = jerusalemParts();
-    if (now.day < SCHEDULE_DAY || (now.day === SCHEDULE_DAY && now.hour < SCHEDULE_HOUR)) return;
-    if ((await getSetting('last_scheduled_month')) === now.ym) return;
-    await setSetting('last_scheduled_month', now.ym);
-    console.log(`[schedule] monthly ${mode} run for ${now.ym}`);
-    await runSync({ mode, trigger: 'schedule' });
-  } catch (e) {
-    console.error('[schedule]', e);
-  }
-}
-
 export async function start() {
   await migrate();
   await migrateOdata();
   // A run interrupted by a redeploy stays "running" forever otherwise.
   await pool.query("UPDATE runs SET status='error', error='interrupted (process restarted)', finished_at=now() WHERE status='running'");
-  if (!(await getSetting('last_scheduled_month'))) await setSetting('last_scheduled_month', jerusalemParts().ym); // first month: no surprise run on deploy
-  setInterval(tick, 15 * 60 * 1000);
   // Log both integration users' access once per boot (no secrets in the output).
   checkConnections().then((res) => {
     for (const r of res) {

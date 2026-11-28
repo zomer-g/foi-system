@@ -69,7 +69,37 @@ export async function migrate() {
       run_id int
     );
     CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text);
+    -- A commissioners file loaded by an admin (from the gov.il page). Runs read their records from here, so the
+    -- dry run and the live run after it reconcile exactly the same list.
+    CREATE TABLE IF NOT EXISTS uploads (
+      id serial PRIMARY KEY,
+      uploaded_at timestamptz NOT NULL DEFAULT now(),
+      uploaded_by text,
+      filename text,
+      source_url text,                  -- the gov.il link, when loaded by link
+      sha256 text NOT NULL,
+      format text NOT NULL,             -- xlsx | csv
+      file_modified text,               -- the file's own "modified" stamp (xlsx docProps), if any
+      row_count int NOT NULL,
+      records jsonb NOT NULL
+    );
+    -- Runs before 28.11.2026 read data.gov.il and have no upload.
+    ALTER TABLE runs ADD COLUMN IF NOT EXISTS upload_id int REFERENCES uploads(id);
+    ALTER TABLE runs ADD COLUMN IF NOT EXISTS source_label text;
   `);
+  // The monthly data.gov.il schedule is gone: drop its leftover settings.
+  await pool.query("DELETE FROM settings WHERE key IN ('schedule_mode', 'last_scheduled_month')");
+}
+
+export async function saveUpload({ filename, sourceUrl, sha256, format, fileModified, records, by }) {
+  const { rows: [u] } = await pool.query(`INSERT INTO uploads(uploaded_by, filename, source_url, sha256, format, file_modified, row_count, records)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [by ?? null, filename ?? null, sourceUrl ?? null, sha256, format, fileModified ?? null, records.length, JSON.stringify(records)]);
+  return u.id;
+}
+
+export async function getUpload(id) {
+  const { rows: [u] } = await pool.query('SELECT * FROM uploads WHERE id=$1', [id]);
+  return u || null;
 }
 
 export async function getSetting(key, fallback = null) {

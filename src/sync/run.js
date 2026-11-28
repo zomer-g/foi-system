@@ -1,28 +1,38 @@
-// One reconciliation run: fetch → plan → (live only) write to Salesforce → change log.
+// One reconciliation run: uploaded list → plan → (live only) write to Salesforce → change log.
+// The list is a file an admin loaded from the gov.il page (table uploads); there is no automatic run.
 
-import { pool, loadDecisions } from './db.js';
-import { fetchList } from './source.js';
+import { pool, loadDecisions, getUpload } from './db.js';
 import { SalesforceClient, ACCOUNT_SOQL } from './sf.js';
 import { buildPlan, newContactFields } from './plan.js';
 
 let running = null;
 export const currentRun = () => running;
 
-export async function runSync({ mode = 'dry', trigger = 'manual' } = {}) {
+// A live run writes to Salesforce, so it must follow a finished dry run of the same file.
+export async function liveAllowed(uploadId) {
+  const { rows: [r] } = await pool.query(`SELECT id FROM runs WHERE upload_id=$1 AND mode='dry' AND status IN ('ok','partial')
+    ORDER BY id DESC LIMIT 1`, [uploadId]);
+  return !!r;
+}
+
+export async function runSync({ mode = 'dry', trigger = 'manual', uploadId } = {}) {
   if (running) throw new Error(`Run #${running.id} is already in progress`);
+  const upload = uploadId ? await getUpload(uploadId) : null;
+  if (!upload) throw new Error('No uploaded commissioners file to run on');
+  if (mode === 'live' && !(await liveAllowed(upload.id))) throw new Error(`File #${upload.id} has no finished dry run yet`);
+  const label = upload.filename || upload.source_url || `upload #${upload.id}`;
   const lock = await pool.connect();
   const { rows: [l] } = await lock.query('SELECT pg_try_advisory_lock(813) AS ok');
   if (!l.ok) { lock.release(); throw new Error('Another run holds the lock'); }
-  const { rows: [run] } = await pool.query('INSERT INTO runs(mode, trigger) VALUES($1,$2) RETURNING id', [mode, trigger]);
+  const { rows: [run] } = await pool.query('INSERT INTO runs(mode, trigger, upload_id, source_label, source_modified) VALUES($1,$2,$3,$4,$5) RETURNING id',
+    [mode, trigger, upload.id, label, upload.file_modified || new Date(upload.uploaded_at).toISOString()]);
   running = { id: run.id, mode, step: 'מתחיל' };
   const sf = new SalesforceClient();
   try {
-    running.step = 'מושך את רשימת הממונים';
-    const src = await fetchList();
     running.step = 'קורא Accounts מסיילספורס';
     const accounts = await sf.query(ACCOUNT_SOQL);
     const decisions = await loadDecisions();
-    const plan = buildPlan({ list: src.records, accounts, ...decisions });
+    const plan = buildPlan({ list: upload.records, accounts, ...decisions });
 
     running.step = 'שומר החלטות ופריטים לבדיקה';
     await saveState(run.id, plan);
@@ -46,8 +56,8 @@ export async function runSync({ mode = 'dry', trigger = 'manual' } = {}) {
       shared_commissioner: plan.sharedCommissioner,
       committees_without_council: plan.noParent,
     };
-    await pool.query('UPDATE runs SET finished_at=now(), status=$2, source_modified=$3, summary=$4, report=$5 WHERE id=$1',
-      [run.id, failed ? 'partial' : 'ok', src.lastModified, summary, report]);
+    await pool.query('UPDATE runs SET finished_at=now(), status=$2, summary=$3, report=$4 WHERE id=$1',
+      [run.id, failed ? 'partial' : 'ok', summary, report]);
     return { id: run.id, summary };
   } catch (err) {
     await pool.query("UPDATE runs SET finished_at=now(), status='error', error=$2 WHERE id=$1", [run.id, String(err.stack || err)]);

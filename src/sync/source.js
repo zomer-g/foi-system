@@ -1,49 +1,104 @@
-// The official list: data.gov.il dataset 813 ("רשימת הממונים ברשויות הציבוריות מכח חוק חופש המידע"),
-// published by the Ministry of Justice through CKAN. We read the datastore API, not the XLSX.
+// The official list of public authorities and their FOI commissioners, as published by the government FOI unit
+// (היחידה הממשלתית לחופש המידע) on https://www.gov.il/he/pages/list_of_authorities: one Excel file, replaced every month
+// under a new name (…/BlobFolder/generalpage/list_of_authorities/he/freedom_of_information_rNN.xlsx).
+// The gov.il page itself refuses automated clients, so the admin uploads the file (or pastes its link) by hand.
+// data.gov.il dataset 813 used to carry the same list but stopped being updated (last change 1.1.2023).
 
-const CKAN = process.env.CKAN_BASE_URL || 'https://data.gov.il/api/3/action';
-export const RESOURCE_ID = process.env.FOI_RESOURCE_ID || '0340becb-132a-4e2d-864b-562b8c17da42';
-export const DATASET_URL = 'https://data.gov.il/he/datasets/ministry_of_justice/813/' + RESOURCE_ID;
+import { readXlsx, readCsv } from './xlsx.js';
 
-async function ckan(action, params) {
-  const url = `${CKAN}/${action}?${new URLSearchParams(params)}`;
-  const res = await fetch(url, { headers: { 'User-Agent': 'htl-foi-commissioners-sync/1.0' } });
-  if (!res.ok) throw new Error(`CKAN ${action} HTTP ${res.status}`);
-  const body = await res.json();
-  if (!body.success) throw new Error(`CKAN ${action} failed: ${JSON.stringify(body.error)}`);
-  return body.result;
+export const GOVIL_PAGE = 'https://www.gov.il/he/pages/list_of_authorities';
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MIN_ROWS = Number(process.env.SYNC_MIN_ROWS || 500);
+
+// Record key → accepted column headers (after normHeader). The first is the gov.il file's; the others are the old
+// data.gov.il names, so a CSV export from there still loads.
+const COLUMNS = {
+  name: ['שם הרשות'],
+  type: ['סיווג רשות', 'MMDOfficesTypes', 'סוג רשות'],
+  commissioner: ['שם הממונה'],
+  email: ['דואר אלקטרוני', 'מייל', 'דואל'],
+  fax: ['פקס'],
+  address: ['כתובת למשלוח דואר'],
+  phone: ['טלפון'],
+  bank: ['פרטי חשבון בנק לצורך העברה בנקאית', 'פרטי חשבון בנק'],
+  // Read and kept on the record (shown in review), not written to Salesforce.
+  website: ['קישור לאתר האינטרנט של הרשות'],
+  description: ['תיאור הרשות'],
+};
+const REQUIRED = ['name', 'type', 'commissioner', 'email', 'fax', 'address', 'phone', 'bank'];
+
+export const normHeader = (s) => String(s ?? '').replace(/["'״׳]/g, '').replace(/\s+/g, ' ').trim();
+
+function headerMap(row) {
+  const map = {};
+  row.forEach((h, i) => {
+    const n = normHeader(h);
+    for (const [key, names] of Object.entries(COLUMNS)) if (!(key in map) && names.includes(n)) map[key] = i;
+  });
+  return map;
 }
 
-const COLS = {
-  name: 'שם הרשות',
-  type: 'MMDOfficesTypes',
-  commissioner: 'שם הממונה',
-  email: 'מייל',
-  fax: 'פקס',
-  address: 'כתובת למשלוח דואר',
-  phone: 'טלפון',
-  bank: 'פרטי חשבון בנק',
-};
-
-export async function fetchList() {
-  const meta = await ckan('resource_show', { id: RESOURCE_ID });
-  const rows = [];
-  let offset = 0;
-  for (;;) {
-    const page = await ckan('datastore_search', { resource_id: RESOURCE_ID, limit: '1000', offset: String(offset) });
-    rows.push(...page.records);
-    offset += page.records.length;
-    if (!page.records.length || offset >= page.total) break;
+// Turn a table (array of rows) into engine records: { name, type, commissioner, email, fax, address, phone, bank, ... }.
+export function rowsToRecords(rows, { minRows = MIN_ROWS } = {}) {
+  // The header is the first row (within the first 10) that has the authority-name column.
+  let hi = -1;
+  let map = {};
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    map = headerMap(rows[i] || []);
+    if ('name' in map) { hi = i; break; }
   }
-  const missing = Object.values(COLS).filter((c) => rows.length && !(c in rows[0]));
-  if (missing.length) throw new Error(`Source columns changed, missing: ${missing.join(', ')}`);
-  if (rows.length < 500) throw new Error(`Source returned only ${rows.length} rows — refusing to reconcile`);
-  return {
-    lastModified: meta.last_modified || meta.metadata_modified || null,
-    records: rows.map((r) => {
-      const o = {};
-      for (const [k, col] of Object.entries(COLS)) o[k] = (r[col] ?? '').toString().trim();
-      return o;
-    }),
-  };
+  if (hi < 0) throw new Error('לא נמצאה שורת כותרות עם העמודה "שם הרשות"');
+  const missing = REQUIRED.filter((k) => !(k in map)).map((k) => COLUMNS[k][0]);
+  if (missing.length) throw new Error(`חסרות עמודות בקובץ: ${missing.join(', ')}`);
+
+  const records = [];
+  for (const row of rows.slice(hi + 1)) {
+    const o = {};
+    for (const key of Object.keys(COLUMNS)) o[key] = key in map ? String(row?.[map[key]] ?? '').replace(/ /g, ' ').trim() : '';
+    if (!o.name) continue; // blank or trailing rows
+    records.push(o);
+  }
+  if (records.length < minRows) throw new Error(`בקובץ רק ${records.length} רשויות (מינימום ${minRows}) — לא מיישבים מול רשימה חלקית`);
+  return records;
+}
+
+// Parse an uploaded file. → { format, lastModified, records }
+export function parseListFile(buf, filename = '', opts = {}) {
+  if (!buf?.length) throw new Error('הקובץ ריק');
+  if (buf.length > MAX_FILE_BYTES) throw new Error('הקובץ גדול מ-10MB');
+  if (buf[0] === 0x50 && buf[1] === 0x4b) { // "PK": a zip, i.e. xlsx
+    const { rows, modified } = readXlsx(buf);
+    return { format: 'xlsx', lastModified: modified, records: rowsToRecords(rows, opts) };
+  }
+  if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new Error('קובץ xls ישן אינו נתמך: שמרו אותו כ-xlsx או csv');
+  if (/\.csv$/i.test(filename) || !/\.\w+$/.test(filename)) {
+    return { format: 'csv', lastModified: null, records: rowsToRecords(readCsv(buf), opts) };
+  }
+  throw new Error('סוג קובץ לא נתמך: יש להעלות xlsx או csv');
+}
+
+// A file link copied from the gov.il page. Only gov.il's file store is allowed (no arbitrary server-side fetch).
+export function checkGovilUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { throw new Error('קישור לא תקין'); }
+  if (u.protocol !== 'https:' || u.hostname !== 'www.gov.il' || u.port || u.username || !u.pathname.startsWith('/BlobFolder/')
+    || !/\.(xlsx|csv)$/i.test(u.pathname)) {
+    throw new Error('מותר רק קישור לקובץ xlsx או csv בכתובת https://www.gov.il/BlobFolder/…');
+  }
+  return u;
+}
+
+export async function fetchGovilFile(raw) {
+  const u = checkGovilUrl(raw);
+  const res = await fetch(u, { redirect: 'error', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'htl-foi-commissioners-sync/1.0' } });
+  if (!res.ok) throw new Error(`gov.il החזיר HTTP ${res.status} — הורידו את הקובץ מהדף והעלו אותו ידנית`);
+  if (Number(res.headers.get('content-length') || 0) > MAX_FILE_BYTES) throw new Error('הקובץ גדול מ-10MB');
+  const chunks = [];
+  let size = 0;
+  for await (const c of res.body) {
+    size += c.length;
+    if (size > MAX_FILE_BYTES) throw new Error('הקובץ גדול מ-10MB');
+    chunks.push(c);
+  }
+  return { buf: Buffer.concat(chunks), filename: decodeURIComponent(u.pathname.split('/').pop()), url: u.href };
 }
