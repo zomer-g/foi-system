@@ -42,6 +42,19 @@ export async function revokeToken(id, by) {
   await pool.query('UPDATE api_tokens SET revoked_at=now(), revoked_by=$2 WHERE id=$1 AND revoked_at IS NULL', [id, by]);
 }
 
+// Self-service (the app's "API ו-MCP" page): a user sees and revokes only the tokens of their own Salesforce user.
+export async function listUserTokens(sfUserId) {
+  const { rows } = await pool.query(`SELECT t.id, t.label, t.token_prefix, t.bodies, t.created_at, t.last_used_at,
+    (SELECT count(*)::int FROM api_calls c WHERE c.token_id=t.id AND c.at > now() - interval '7 days') AS calls_7d
+    FROM api_tokens t WHERE t.sf_user_id=$1 AND t.revoked_at IS NULL ORDER BY t.created_at DESC`, [sfUserId]);
+  return rows;
+}
+
+export async function revokeUserToken(sfUserId, id, by) {
+  const r = await pool.query('UPDATE api_tokens SET revoked_at=now(), revoked_by=$3 WHERE id=$1 AND sf_user_id=$2 AND revoked_at IS NULL', [id, sfUserId, by]);
+  return r.rowCount;
+}
+
 export async function listTokens() {
   const { rows } = await pool.query(`SELECT t.*, (SELECT count(*)::int FROM api_calls c WHERE c.token_id=t.id AND c.at > now() - interval '7 days') AS calls_7d
     FROM api_tokens t ORDER BY revoked_at IS NOT NULL, created_at DESC`);

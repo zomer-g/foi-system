@@ -314,6 +314,24 @@ async function api(req, res, p, url) {
       return json(res, 200, { id: s.sf_user_id, name: s.user_name, username: s.username, email: s.email, instance: s.instance_url, dev: !s.refresh_enc, kind: s.kind, admin: !b && ai.isAdmin(s) });
     }
     if (req.method === 'GET' && p === '/api/grants') return json(res, 200, { grants: await oauth.grants(s.sf_user_id), mcpUrl: `${origin(req)}/mcp`, tools: mcp.toolNames() });
+    // Instinct (HTL bridge) tokens for the signed-in user's own cases; browser session only, never minted by a token
+    if (p === '/api/bridge-tokens' || p === '/api/bridge-tokens/revoke') {
+      if (b) return json(res, 403, { error: 'רק מהדפדפן' });
+      if (req.method === 'GET' && p === '/api/bridge-tokens') {
+        return json(res, 200, { tokens: await bridge.userTokens(s), apiUrl: `${origin(req)}${bridge.B}/api/v1`, docsUrl: `${origin(req)}${bridge.B}/docs` });
+      }
+      if (req.method === 'POST') {
+        const body = JSON.parse((await readBody(req, 2_000)).toString('utf8') || '{}');
+        if (p === '/api/bridge-tokens') {
+          const token = await bridge.createUserToken(s, body);
+          audit(s, 'bridgeTokenCreate', null, true, { bodies: !!body.bodies });
+          return json(res, 200, { token });
+        }
+        const n = await bridge.revokeOwnToken(s, body.id);
+        audit(s, 'bridgeTokenRevoke', null, true, { id: body.id });
+        return json(res, 200, { revoked: n });
+      }
+    }
     if (req.method === 'POST' && p === '/api/grants/revoke') {
       const body = JSON.parse((await readBody(req, 2_000)).toString('utf8') || '{}');
       const gone = await oauth.revokeGrant(s.sf_user_id, body.id);

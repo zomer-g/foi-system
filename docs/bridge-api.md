@@ -15,6 +15,10 @@ on requests, and see `caseKind` on each email. An authority reply that was not l
 
 ## Authentication
 
+A token is created by the Salesforce user it belongs to, in the app: **API ו-MCP → Instinct (טוקן htlb_)** (an admin can also
+issue one for any user at `/bridge/admin`). Only `htlb_…` tokens work here; the app's own API tokens (from "יצירת טוקן API") do not.
+
+
 Send the token on every request, in either header:
 
 ```

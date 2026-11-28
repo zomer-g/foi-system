@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { pool, migrate } from './db.js';
 import { sf } from './sf.js';
-import { authenticate, rateLimited, createToken, revokeToken, listTokens } from './tokens.js';
+import { authenticate, rateLimited, createToken, revokeToken, listTokens, listUserTokens, revokeUserToken } from './tokens.js';
 import { Scope, NotFound, BadRequest, ID_RE, listRequests, deadlines, scheduled, requestDetail, inbox, emailBody } from './data.js';
 
 export const B = '/bridge';
@@ -203,3 +203,14 @@ export async function handle(req, res, p, url, who) {
 }
 
 export const start = migrate;
+
+// Self-service for any signed-in user of the app (#/connect): Instinct tokens for their OWN Salesforce user only, so a
+// token can never read anyone else's cases. s is the app's web session row.
+export const userTokens = (s) => listUserTokens(s.sf_user_id);
+export async function createUserToken(s, { label, bodies }) {
+  const name = String(label || '').trim().slice(0, 80) || 'Instinct';
+  const { token } = await createToken({ label: name, sfUserId: s.sf_user_id, sfUserName: s.user_name, bodies: Boolean(bodies), createdBy: s.username });
+  console.log(`[bridge] ${s.username} created their own token "${name}"`);
+  return token;
+}
+export const revokeOwnToken = (s, id) => revokeUserToken(s.sf_user_id, Number.parseInt(id, 10), s.username);
