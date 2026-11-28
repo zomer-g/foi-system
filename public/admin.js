@@ -20,7 +20,11 @@ function draw(st) {
   st.helpImages = lastHelp = st.helpImages ?? lastHelp;
   render(view, h`<div class="card">
       <h1>ניהול</h1>
-      <p class="small"><a href="/bridge/admin">טוקנים ל-API (גשר HTL, Instinct)</a> · <a href="/sync/admin">סנכרון ממוני חופש המידע</a></p>
+      <div class="actions">
+        <a class="button" href="/sync/admin">עדכון רשימת הממונים (gov.il)</a>
+        <a class="button ghost" href="/bridge/admin">טוקנים ל-API (Instinct)</a>
+      </div>
+      <p class="small muted">רשימת הממונים: מעלים את קובץ האקסל מדף הרשויות ב-gov.il, מריצים הרצת ניסיון, מכריעים בהתאמות ובפערים, ורק אז הרצה אמיתית לסיילספורס.</p>
     </div>
     <div class="card"><h2>פרטי העותר בעתירות</h2>
       <p class="small muted">מופיעים בשער, בפרק הצדדים, בחתימה ובתצהיר. נשמרים בשרת בלבד.</p>
