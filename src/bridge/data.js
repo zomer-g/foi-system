@@ -226,7 +226,7 @@ export async function requestDetail(sf, scope, caseNumber, withBody = false) {
 }
 
 export async function inbox(sf, scope, sinceParam, now = new Date(), kind = 'all') {
-  const floor = new Date(now.getTime() - 14 * 86400_000);
+  const floor = new Date(now.getTime() - 30 * 86400_000); // widened from 14 days (28.11.2026) so Instinct can catch up
   // A + sent unescaped in the query string arrives as a space
   let since = sinceParam ? new Date(String(sinceParam).trim().replace(/ /g, '+')) : new Date(now.getTime() - 86400_000);
   if (Number.isNaN(since.getTime())) throw new BadRequest('since must be an ISO date-time');

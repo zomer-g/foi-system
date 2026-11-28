@@ -68,7 +68,7 @@ plus requests that passed their deadline in the last `overdue` days (0–365, de
 `{ items: [Request] }`
 
 ### `/inbox?since=2026-11-03T06:00:00Z&kind=all`
-Incoming emails that reached Salesforce after `since` (default: the last 24 hours; at most 14 days back), oldest first,
+Incoming emails that reached Salesforce after `since` (default: the last 24 hours; at most 30 days back), oldest first,
 at most 200. For polling: store `next` and send it as `since` next time (URL-encode it).
 `kind`: `all` (default), `request` (only emails on requests and their reply cases), or `email` (the rest).
 `{ since, next, items: [Email] }`

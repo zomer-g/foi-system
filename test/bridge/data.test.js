@@ -130,7 +130,7 @@ test('the inbox holds only the user own emails, with a polling cursor', async ()
   const b = await inbox(fakeSf(CASES, EMAILS), new Scope(B), undefined, now);
   assert.deepEqual(b.items.map((e) => e.id), ['02s000000000002AAA']);
   const old = await inbox(fakeSf([], []), new Scope(A), '2020-01-01T00:00:00Z', now);
-  assert.equal(old.since, '2026-10-20T12:00:00.000Z', 'at most 14 days back');
+  assert.equal(old.since, '2026-10-04T12:00:00.000Z', 'at most 30 days back');
   await assert.rejects(inbox(fakeSf([], []), new Scope(A), 'yesterday', now), BadRequest);
 });
 
