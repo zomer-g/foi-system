@@ -52,7 +52,7 @@ export async function listUserTokens(sfUserId) {
 
 export async function revokeUserToken(sfUserId, id, by) {
   const r = await pool.query('UPDATE api_tokens SET revoked_at=now(), revoked_by=$3 WHERE id=$1 AND sf_user_id=$2 AND revoked_at IS NULL', [id, sfUserId, by]);
-  return r.rowCount;
+  return r.rowCount ?? r.affectedRows ?? 0; // pg / local PGlite
 }
 
 export async function listTokens() {
