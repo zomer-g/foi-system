@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Bulk_Request__c</fullName>
+    <label>בקשה רוחבית</label>
+    <type>Lookup</type>
+    <referenceTo>HTL_Bulk_Request__c</referenceTo>
+    <relationshipLabel>בקשות לרשויות</relationshipLabel>
+    <relationshipName>Cases</relationshipName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <required>false</required>
+</CustomField>

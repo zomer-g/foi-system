@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4f91" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1e23" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FOI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="FOI">
+<meta name="description" content="פניות, בקשות חופש מידע ומועדים מעל Salesforce">
+<title>FOI · סביבת עבודה</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/foi/alerts"><img src="/icons/icon-192.png" alt="" width="28" height="28"><span>FOI</span></a>
+  <nav class="side" aria-label="ניווט ראשי">
+    <a href="#/foi/alerts" data-nav="foi">חופש מידע <b class="badge" data-alerts-foi hidden></b></a>
+    <a href="#/alerts" data-nav="general">פניות <b class="badge" data-alerts-general hidden></b></a>
+    <a href="#/help" data-nav="help">מדריך</a>
+  </nav>
+  <div class="me"><button class="ghost" data-install hidden aria-label="התקנת האפליקציה">התקנה<span class="wide-only"> כאפליקציה</span></button><a class="small" href="#/admin/ai" data-admin hidden>ניהול</a><a class="small" href="#/connect">API ו-MCP</a><span data-me dir="auto"></span><button class="ghost" data-switch>החלפת משתמש</button><button class="ghost" data-logout>יציאה</button></div>
+</header>
+<div id="opentabs" class="opentabs" hidden></div>
+<main id="view" tabindex="-1"></main>
+<nav class="bottom" aria-label="ניווט">
+  <a href="#/foi/alerts" data-nav="foi"><span class="ico">⚖</span>חופש מידע<b class="badge" data-alerts-foi hidden></b></a>
+  <a href="#/alerts" data-nav="general"><span class="ico">✉</span>פניות<b class="badge" data-alerts-general hidden></b></a>
+  <a href="#/help" data-nav="help"><span class="ico">?</span>מדריך</a>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

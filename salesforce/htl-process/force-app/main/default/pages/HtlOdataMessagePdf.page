@@ -1,0 +1,26 @@
+<apex:page controller="HtlOdataMessagePdf" renderAs="pdf" showHeader="false" sidebar="false" standardStylesheets="false"
+           applyHtmlTag="false" applyBodyTag="false">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<style>
+    @page { size: A4; margin: 16mm 14mm; }
+    body { font-family: "Arial Unicode MS", sans-serif; font-size: 10.5pt; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 6mm; }
+    th, td { border: 1px solid #999; padding: 4px 6px; text-align: right; vertical-align: top; white-space: pre; }
+    th { background: #eee; width: 22mm; }
+    .l { text-align: right; white-space: pre; margin: 0; line-height: 1.45; min-height: 1.45em; }
+</style>
+</head>
+<body>
+<table>
+    <tr><td>{!subject}</td><th>{!label['נושא']}</th></tr>
+    <tr><td>{!sender}</td><th>{!label['מאת']}</th></tr>
+    <tr><td>{!toAddress}</td><th>{!label['אל']}</th></tr>
+    <apex:outputText rendered="{!NOT(ISBLANK(ccAddress))}" value=""><tr><td>{!ccAddress}</td><th>{!label['עותק']}</th></tr></apex:outputText>
+    <tr><td>{!sentLabel}</td><th>{!label['תאריך']}</th></tr>
+</table>
+<apex:repeat value="{!lines}" var="l"><div class="l">{!l}</div></apex:repeat>
+</body>
+</html>
+</apex:page>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ETA_d__c</fullName>
+    <description>היום שבו הרשות הודיעה לצד השלישי לפי סעיף 13(א). מונה סעיף 7 עוצר מהיום הזה.</description>
+    <inlineHelpText>היום שבו הרשות הודיעה לצד השלישי (לא היום שבו עדכנה אותנו, אם הוא ידוע). מונה סעיף 7 עוצר מהיום הזה.</inlineHelpText>
+    <label>הודעה לצד שלישי (13א)</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

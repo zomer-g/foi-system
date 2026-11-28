@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>דיווחי מתנות לפי חוק שירות המדינה (מתנות), סעיף 3(א), ורישומי ספר המתנות. שדה 'תקופת הבקשה', למשל: השנים 2024 עד 2026.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>06 - מתנות אישי ציבור</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - מתנות אישי ציבור - {{{Case.HTL_Period__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

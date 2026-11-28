@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: deadline-with-third-party
+expected_outcome: |
+  Computes 5.5+30=4.6, extension 7(b) to 4.7, third-party notice 20.6 stops the clock (at least 21 days, possibly 45 days after a 13(b) rejection), explains the uncertainty, concludes the deadline has passed even with generous assumptions, and drafts a reminder or pre-petition letter.

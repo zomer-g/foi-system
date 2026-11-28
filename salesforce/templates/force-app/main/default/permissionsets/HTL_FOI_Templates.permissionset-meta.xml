@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>גישה לשדות Case שתבניות המייל של הצלחה משתמשות בהם: תקופת הבקשה, שם הרשות, שם הממונה.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.HTL_Authority_Name__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.HTL_Commissioner_Name__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.HTL_Period__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>HTL - תבניות בקשות חופש מידע</label>
+</PermissionSet>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>תזכורת לרשות שטרם השיבה. מתבססת על תאריך הבקשה, מספר הפנייה והמועד האחרון לפי החוק שב-Case. הנושא כולל 'תזכורת', כך שהנתב מסווג אותה כתזכורת ומקשר אותה לבקשה.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>08 - תזכורת / בירור סטטוס</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>תזכורת - בקשת חופש מידע - {{{Case.Subject_R__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

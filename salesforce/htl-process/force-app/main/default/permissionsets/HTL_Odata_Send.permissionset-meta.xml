@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>HtlOdataSend</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>הכפתור "מידע לעם": שליחת כותרת הבקשה והקבצים לתיבה הייעודית באתר, כולל המרת ההודעה האחרונה ל-PDF</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.HTL_Odata_Dataset__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.HTL_Odata_Sent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>User.HTL_Odata_Inbox__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>User.HTL_Odata_Org__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>HTL - שליחה למידע לעם</label>
+    <pageAccesses>
+        <apexPage>HtlOdataMessagePdf</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
+</PermissionSet>

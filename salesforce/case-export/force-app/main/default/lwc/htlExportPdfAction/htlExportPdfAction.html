@@ -1,0 +1,29 @@
+<template>
+    <lightning-quick-action-panel header="הדפסת כל ההתכתבות בבקשה">
+        <div dir="rtl">
+            <template lwc:if={loading}><lightning-spinner alternative-text="טוען"></lightning-spinner></template>
+            <template lwc:if={error}><p class="slds-text-color_error">{error}</p></template>
+            <template lwc:if={info}>
+                <p class="slds-m-bottom_small">
+                    בקשה <b>{info.caseNumber}</b>: {info.subject}<br/>
+                    {info.messageCount} הודעות דוא&quot;ל (כולל {info.childCount} פניות מקושרות).
+                </p>
+                <template lwc:if={info.isChild}>
+                    <p class="slds-m-bottom_small slds-text-color_weak">זו פנייה מקושרת. התיעוד יופק מהבקשה המקורית.</p>
+                </template>
+                <p class="slds-m-bottom_small">
+                    הלחיצה פותחת לשונית חדשה עם מסמך ההדפסה וחלון ההדפסה. כדי לקבל קובץ, בחרו ביעד &quot;שמירה כ-PDF&quot;.
+                </p>
+                <template lwc:if={opened}>
+                    <p class="slds-m-bottom_x-small">לאחר השמירה אפשר לצרף את קובץ ה-PDF לבקשה:</p>
+                    <lightning-file-upload label="שמירת ה-PDF בבקשה" accept=".pdf" record-id={info.rootId}
+                        onuploadfinished={handleUploaded}></lightning-file-upload>
+                </template>
+            </template>
+        </div>
+        <div slot="footer">
+            <lightning-button label="סגירה" onclick={close} class="slds-m-left_x-small"></lightning-button>
+            <lightning-button variant="brand" label="פתיחת מסמך להדפסה" onclick={openPrint} disabled={notReady}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,146 @@
+.wrap {
+    padding: 0.5rem;
+}
+.sender {
+    background: #fff;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+}
+.types {
+    max-height: 16rem;
+    overflow-y: auto;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+}
+.filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.results-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.selected-count {
+    font-size: 1rem;
+}
+.bar-actions {
+    display: flex;
+    align-items: center;
+}
+.table {
+    height: 26rem;
+    position: relative;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+}
+.empty {
+    border: 1px dashed #c9c7c5;
+    border-radius: 0.25rem;
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: #706e6b;
+}
+.empty p {
+    margin-top: 0.5rem;
+}
+.template-fields {
+    background: #f3f3f3;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+}
+.period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+}
+.period-year {
+    width: 7rem;
+}
+.body {
+    --slds-c-textarea-sizing-min-height: 9rem;
+}
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.pills {
+    margin-top: 0.25rem;
+}
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.stat {
+    flex: 1 1 9rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+}
+.stat .num {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+.stat.ok .num {
+    color: #2e844a;
+}
+.stat.warn .num {
+    color: #ba0517;
+}
+.sample {
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+    background: #fafaf9;
+    max-height: 30rem;
+    overflow-y: auto;
+}
+.sample-head {
+    border-bottom: 1px solid #dddbda;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.send {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.send-block {
+    flex: 1 1 18rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+}
+.send-block.main {
+    border-color: #0176d3;
+}
+.send-block p {
+    margin: 0.25rem 0 0.5rem;
+}
+.inline {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+.test-address {
+    flex: 1;
+}

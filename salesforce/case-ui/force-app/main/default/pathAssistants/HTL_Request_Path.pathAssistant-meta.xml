@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathAssistant xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <entityName>Case</entityName>
+    <fieldName>Status</fieldName>
+    <masterLabel>בקשת מידע - הצלחה</masterLabel>
+    <pathAssistantSteps>
+        <fieldNames>Request_d__c</fieldNames>
+        <fieldNames>AccountId</fieldNames>
+        <fieldNames>ContactId</fieldNames>
+        <fieldNames>Subject_R__c</fieldNames>
+        <info>&lt;p&gt;הבקשה נשלחה. לפי סעיף 7(א) הרשות צריכה להחליט תוך 30 יום מתאריך הבקשה.&lt;/p&gt;</info>
+        <picklistValueName>נשלחה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Receipt_d__c</fieldNames>
+        <fieldNames>Authority_Ref__c</fieldNames>
+        <info>&lt;p&gt;לרשום את תאריך אישור הקבלה ואת מספר הפנייה ברשות.&lt;/p&gt;</info>
+        <picklistValueName>התקבל אישור קבלה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>EB_d__c</fieldNames>
+        <info>&lt;p&gt;הארכה לפי סעיף 7(ב): עד 30 יום נוספים, בהודעה מנומקת.&lt;/p&gt;</info>
+        <picklistValueName>ארכה 7ב</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>EC_d__c</fieldNames>
+        <info>&lt;p&gt;הארכה לפי סעיף 7(ג): עד 60 יום נוספים, בבקשה מורכבת או בהיקף חריג.&lt;/p&gt;</info>
+        <picklistValueName>ארכה 7ג</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>ETA_d__c</fieldNames>
+        <fieldNames>HTL_3P_Accepted_d__c</fieldNames>
+        <fieldNames>ETC_d__c</fieldNames>
+        <info>&lt;p&gt;המועד עוצר מיום ההודעה לצד השלישי. אם ההתנגדות נדחתה (13ב), אין למסור לפני שחלפו 45 יום מהודעת הדחייה.&lt;/p&gt;</info>
+        <picklistValueName>צד שלישי - סעיף 13</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Approve_d__c</fieldNames>
+        <info>&lt;p&gt;לפי סעיף 7(ד) המידע נמסר תוך 15 יום מההחלטה.&lt;/p&gt;</info>
+        <picklistValueName>הוחלט - ממתין למסירה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Del_d__c</fieldNames>
+        <fieldNames>reject_reasons__c</fieldNames>
+        <fieldNames>format_c__c</fieldNames>
+        <fieldNames>quality_c__c</fieldNames>
+        <info>&lt;p&gt;לרשום את תאריך המסירה ואת עילות הדחייה של החלק שלא נמסר.&lt;/p&gt;</info>
+        <picklistValueName>התקבל מידע חלקי</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Del_d__c</fieldNames>
+        <fieldNames>format_c__c</fieldNames>
+        <fieldNames>quality_c__c</fieldNames>
+        <info>&lt;p&gt;לרשום את תאריך המסירה ולבדוק שהמענה מתייחס לכל הפריטים.&lt;/p&gt;</info>
+        <picklistValueName>התקבל מידע מלא</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>reject_reasons__c</fieldNames>
+        <fieldNames>sec10__c</fieldNames>
+        <fieldNames>c11_c__c</fieldNames>
+        <info>&lt;p&gt;לרשום את עילות הדחייה ואת יישום סעיפים 10 ו-11.&lt;/p&gt;</info>
+        <picklistValueName>נדחתה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Comments</fieldNames>
+        <info>&lt;p&gt;נשלחה התראה לפני עתירה.&lt;/p&gt;</info>
+        <picklistValueName>התראה לפני עתירה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Comments</fieldNames>
+        <info>&lt;p&gt;הוגשה עתירה.&lt;/p&gt;</info>
+        <picklistValueName>עתירה</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>close_reason__c</fieldNames>
+        <info>&lt;p&gt;לבחור את סיבת הסגירה.&lt;/p&gt;</info>
+        <picklistValueName>Closed</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>ParentId</fieldNames>
+        <fieldNames>HTL_Link_Method__c</fieldNames>
+        <info>&lt;p&gt;זה מענה שקושר לבקשה. הבקשה עצמה היא תיק-האם.&lt;/p&gt;</info>
+        <picklistValueName>קושר לבקשה</picklistValueName>
+    </pathAssistantSteps>
+    <recordTypeName>HTL_Request</recordTypeName>
+</PathAssistant>

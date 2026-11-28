@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Scheduled</fullName>
+    <columns>NAME</columns>
+    <columns>Subject__c</columns>
+    <columns>Status__c</columns>
+    <columns>Sender__c</columns>
+    <columns>CREATED_DATE</columns>
+    <columns>Template_Name__c</columns>
+    <columns>Period__c</columns>
+    <columns>Schedule__c</columns>
+    <columns>Sent_Count__c</columns>
+    <columns>Failed_Count__c</columns>
+    <columns>Missing_Email_Count__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Schedule__c</field>
+        <operation>notEqual</operation>
+    </filters>
+    <label>בקשות מתוזמנות</label>
+</ListView>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Odata_Dataset__c</fullName>
+    <description>מזהה הדאטהסט של הבקשה באתר מידע לעם. העלאות נוספות מהבקשה או מהמענים שלה מתווספות אליו.</description>
+    <label>דאטהסט במידע לעם</label>
+    <length>64</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

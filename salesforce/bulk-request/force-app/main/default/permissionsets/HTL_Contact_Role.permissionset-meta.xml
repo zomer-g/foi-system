@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>תפקיד איש קשר ברשות, ופנייה כללית (לא בקשת מידע) מהמנוע של הבקשות הרוחביות.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.HTL_Contact_Role__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>HTL_Bulk_Request__c.Kind__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>HTL_Bulk_Request__c.Recipient_Role__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>HTL Contact Role</label>
+</PermissionSet>

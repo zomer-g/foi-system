@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Legal_Deadline__c</fullName>
+    <description>מועד לפי סעיפים 7 ו-13 לחוק חופש המידע</description>
+    <formula>IF(OR(ISPICKVAL(Status, "מתוזמנת"), NOT(ISBLANK(Del_d__c))), NULL,
+ IF(AND(NOT(ISBLANK(Approve_d__c)), Approve_d__c &gt;= BLANKVALUE(EC_d__c, BLANKVALUE(EB_d__c, Approve_d__c))),
+  IF(AND(NOT(ISBLANK(ETC_d__c)), ETC_d__c + 45 &gt; Approve_d__c + 15), ETC_d__c + 45, Approve_d__c + 15),
+  (Field1__c + 30
+   + IF(OR(NOT(ISBLANK(EB_d__c)), NOT(ISBLANK(EC_d__c))), 30, 0)
+   + IF(NOT(ISBLANK(EC_d__c)), 60, 0))
+  + IF(OR(ISBLANK(BLANKVALUE(ETA_d__c, ETC_d__c - 21)), BLANKVALUE(ETA_d__c, ETC_d__c - 21) &gt; (Field1__c + 30
+   + IF(OR(NOT(ISBLANK(EB_d__c)), NOT(ISBLANK(EC_d__c))), 30, 0)
+   + IF(NOT(ISBLANK(EC_d__c)), 60, 0))), 0,
+     IF(NOT(ISBLANK(ETC_d__c)), ETC_d__c + 45 - BLANKVALUE(ETA_d__c, ETC_d__c - 21),
+      IF(NOT(ISBLANK(HTL_3P_Accepted_d__c)), MAX(0, HTL_3P_Accepted_d__c - BLANKVALUE(ETA_d__c, ETC_d__c - 21)), 21)))))</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <inlineHelpText>7(ב): 30 יום מקבלת הבקשה; 30+ בארכת ממונה; 60+ בארכת ראש הרשות (7(ג)). סעיף 13 עוצר את המונה מההודעה לצד השלישי: עד שהרשות קיבלה את ההתנגדות, או עד תום 45 יום מהודעת דחייה לפי 13(ב); כל עוד אין החלטה, 21 יום. אחרי החלטה: 15 יום למסירה (7(ד)), ולא לפני תום 45 יום מהודעת 13(ב) (13(ג)).</inlineHelpText>
+    <label>מועד אחרון לפי החוק</label>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Mail_Category__c</fullName>
+    <description>סיווג מייל נכנס של התמנון: בקשת מידע / פנייה לעמותה / הודעת חיסיון / ספאם. נקבע ב-HtlEmailRouter לפי כללי HTL_Mail_Rule__mdt.</description>
+    <inlineHelpText>נקבע אוטומטית לפי המייל הראשון בתיק. אפשר לתקן ידנית.</inlineHelpText>
+    <label>סוג פנייה</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>FOI</fullName>
+                <default>false</default>
+                <label>בקשת מידע</label>
+            </value>
+            <value>
+                <fullName>Inquiry</fullName>
+                <default>false</default>
+                <label>פנייה לעמותה</label>
+            </value>
+            <value>
+                <fullName>Confidentiality_Notice</fullName>
+                <default>false</default>
+                <label>הודעת חיסיון</label>
+            </value>
+            <value>
+                <fullName>Spam</fullName>
+                <default>false</default>
+                <label>ספאם</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

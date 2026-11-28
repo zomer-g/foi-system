@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Email_Type__c</fullName>
+    <description>סיווג אוטומטי של המייל הראשון בתיק (HtlEmailRouter)</description>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>בקשה</fullName>
+                <default>false</default>
+                <label>בקשה</label>
+            </value>
+            <value>
+                <fullName>אישור קבלה</fullName>
+                <default>false</default>
+                <label>אישור קבלה</label>
+            </value>
+            <value>
+                <fullName>ארכה 7ב</fullName>
+                <default>false</default>
+                <label>ארכה 7ב</label>
+            </value>
+            <value>
+                <fullName>ארכה 7ג</fullName>
+                <default>false</default>
+                <label>ארכה 7ג</label>
+            </value>
+            <value>
+                <fullName>צד שלישי</fullName>
+                <default>false</default>
+                <label>צד שלישי</label>
+            </value>
+            <value>
+                <fullName>קבלת התנגדות צד שלישי</fullName>
+                <default>false</default>
+                <label>קבלת התנגדות צד שלישי</label>
+            </value>
+            <value>
+                <fullName>דחיית התנגדות 13ב</fullName>
+                <default>false</default>
+                <label>דחיית התנגדות 13ב</label>
+            </value>
+            <value>
+                <fullName>הבהרה</fullName>
+                <default>false</default>
+                <label>הבהרה</label>
+            </value>
+            <value>
+                <fullName>החלטה או מענה</fullName>
+                <default>false</default>
+                <label>החלטה או מענה</label>
+            </value>
+            <value>
+                <fullName>תזכורת או התראה</fullName>
+                <default>false</default>
+                <label>תזכורת או התראה</label>
+            </value>
+            <value>
+                <fullName>מייל מערכת</fullName>
+                <default>false</default>
+                <label>מייל מערכת</label>
+            </value>
+            <value>
+                <fullName>אחר</fullName>
+                <default>false</default>
+                <label>אחר</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <label>סוג המסמך</label>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+</CustomField>

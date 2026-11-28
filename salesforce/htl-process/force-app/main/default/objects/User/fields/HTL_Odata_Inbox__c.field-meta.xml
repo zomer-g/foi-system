@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Odata_Inbox__c</fullName>
+    <description>התיבה הייעודית של הארגון באתר מידע לעם (odata.org.il). אליה נשלחים המענים בכפתור "מידע לעם".</description>
+    <inlineHelpText>הכתובת מעמודת to_address ברשימת השולחים המאושרים של מידע לעם</inlineHelpText>
+    <label>ODATA-MAIL</label>
+    <required>false</required>
+    <type>Email</type>
+    <unique>false</unique>
+</CustomField>

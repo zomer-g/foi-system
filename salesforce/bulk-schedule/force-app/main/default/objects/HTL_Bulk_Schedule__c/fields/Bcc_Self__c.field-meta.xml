@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bcc_Self__c</fullName>
+    <label>עותק מוסתר ל-foi@htl.org.il</label>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

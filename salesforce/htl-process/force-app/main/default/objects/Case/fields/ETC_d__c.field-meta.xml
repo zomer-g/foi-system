@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ETC_d__c</fullName>
+    <description>הודעת הרשות לפי סעיף 13(ב) על דחיית התנגדות הצד השלישי. אחרי 45 ימים (מועד העתירה) מונה סעיף 7 חוזר לרוץ.</description>
+    <inlineHelpText>היום שבו הרשות דחתה את התנגדות הצד השלישי (13ב). לצד השלישי 45 ימים לעתור, ורק אחריהם מונה סעיף 7 חוזר לרוץ.</inlineHelpText>
+    <label>הודעת דחייה לפי 13ב</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

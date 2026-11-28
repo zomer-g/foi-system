@@ -1,0 +1,322 @@
+<template>
+    <div class="wrap" dir="rtl">
+        <template lwc:if={loading}>
+            <lightning-spinner alternative-text="טוען" size="medium"></lightning-spinner>
+        </template>
+        <template lwc:if={error}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert">{error}</div>
+        </template>
+
+        <lightning-card title="תזמון בקשות" icon-name="standard:today">
+            <div slot="actions" class="head-actions">
+                <lightning-input type="toggle" label="השהה הכול" checked={pausedAll} onchange={togglePauseAll}
+                    message-toggle-active="מושהה" message-toggle-inactive="פעיל"></lightning-input>
+                <template lwc:if={canSchedule}>
+                    <lightning-button variant="brand" label="תזמון חדש" icon-name="utility:add" onclick={newSchedule}></lightning-button>
+                </template>
+            </div>
+            <div class="slds-p-horizontal_medium">
+                <template lwc:if={pausedAll}>
+                    <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_small" role="alert">
+                        כל התזמונים מושהים. לא תישלח שום בקשה מתוזמנת. אחרי ביטול ההשהיה, הרצות שהוחמצו יישלחו בבדיקה היומית הבאה (08:00) או ב"הרץ עכשיו".
+                    </div>
+                </template>
+                <template lwc:if={state}>
+                    <template lwc:if={canSchedule}>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            תזמונים שתיצור/י יישלחו בשמך ({state.userName}), בדיוק כמו שליחה מהלשונית "שליחת בקשה רוחבית".
+                        </p>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-color_weak slds-m-bottom_small">
+                            תזמון נשלח בשם מי שיצר אותו, ולכן רק foi@htl.org.il ו-zomer@octopus.org.il יוצרים תזמונים. כאן אפשר לצפות, להשהות ולמחוק.
+                        </p>
+                    </template>
+                </template>
+
+                <template lwc:if={hasRows}>
+                    <div class="table-wrap">
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                            <thead>
+                                <tr class="slds-line-height_reset">
+                                    <th scope="col">שם</th>
+                                    <th scope="col">מצב</th>
+                                    <th scope="col">תדירות</th>
+                                    <th scope="col">ההרצה הבאה</th>
+                                    <th scope="col">רשויות</th>
+                                    <th scope="col">תוצאה אחרונה</th>
+                                    <th scope="col">שולח</th>
+                                    <th scope="col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={rows} for:item="r">
+                                    <tr key={r.id} class={r.rowClass}>
+                                        <td class="slds-cell-wrap">
+                                            <a data-action="open" data-id={r.id} onclick={handleRowAction}>{r.name}</a>
+                                        </td>
+                                        <td><span class={r.statusClass}>{r.status}</span></td>
+                                        <td>{r.frequency}</td>
+                                        <td>{r.nextRunText}</td>
+                                        <td class="slds-cell-wrap">{r.selection}</td>
+                                        <td class="slds-cell-wrap">
+                                            {r.lastResult}
+                                            <template lwc:if={r.lastError}>
+                                                <div class="slds-text-color_error">{r.lastError}</div>
+                                            </template>
+                                        </td>
+                                        <td>{r.owner}</td>
+                                        <td class="row-actions">
+                                            <template lwc:if={r.canApprove}>
+                                                <lightning-button variant="brand" label="אשר ושלח" data-action="run" data-id={r.id} onclick={handleRowAction}></lightning-button>
+                                            </template>
+                                            <lightning-button-icon icon-name="utility:preview" alternative-text="הרצת ניסיון" title="הרצת ניסיון" data-action="dry" data-id={r.id} onclick={handleRowAction}></lightning-button-icon>
+                                            <template lwc:if={r.isMine}>
+                                                <lightning-button-icon icon-name="utility:edit" alternative-text="עריכה" title="עריכה" data-action="edit" data-id={r.id} onclick={handleRowAction}></lightning-button-icon>
+                                            </template>
+                                            <lightning-button label={r.pauseLabel} data-action="pause" data-id={r.id} onclick={handleRowAction}></lightning-button>
+                                            <template lwc:if={r.canRunNow}>
+                                                <lightning-button-icon icon-name="utility:send" alternative-text="הרץ עכשיו" title="הרץ עכשיו" data-action="run" data-id={r.id} onclick={handleRowAction}></lightning-button-icon>
+                                            </template>
+                                            <lightning-button-icon icon-name="utility:delete" alternative-text="מחיקה" title="מחיקה" data-action="delete" data-id={r.id} onclick={handleRowAction}></lightning-button-icon>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+                <template lwc:else>
+                    <div class="empty">אין עדיין תזמונים.</div>
+                </template>
+            </div>
+        </lightning-card>
+
+        <!-- טופס -->
+        <template lwc:if={formOpen}>
+            <lightning-card title={formTitle} icon-name="standard:event" class="form">
+                <div slot="actions">
+                    <lightning-button label="ביטול" onclick={cancelForm}></lightning-button>
+                    <lightning-button variant="brand" label="שמירה" class="slds-m-right_x-small" onclick={save}></lightning-button>
+                </div>
+                <div class="slds-p-horizontal_medium">
+                    <div class="grid">
+                        <lightning-input label="שם התזמון" required data-field="name" value={form.name} onchange={handleField}
+                            placeholder="למשל: יומני שרים - רבעוני"></lightning-input>
+                        <lightning-combobox label="תדירות" required data-field="frequency" value={form.frequency} options={frequencies} onchange={handleField}></lightning-combobox>
+                        <lightning-input type="datetime" label={nextRunLabel} required data-field="nextRun" value={form.nextRun} onchange={handleField}></lightning-input>
+                    </div>
+                    <template lwc:if={isRecurring}>
+                        <p class="hint">{recurrenceHint}</p>
+                    </template>
+
+                    <h3 class="section">רשויות</h3>
+                    <lightning-radio-group label="בחירת רשויות" data-field="selectionMode" options={selections} value={form.selectionMode} onchange={handleField}></lightning-radio-group>
+                    <div class="types slds-m-top_x-small">
+                        <lightning-checkbox-group label="סוגי רשויות" data-field="types" options={typeOptions} value={form.types} onchange={handleField}></lightning-checkbox-group>
+                    </div>
+                    <template lwc:if={isFixed}>
+                        <div class="fixed slds-m-top_small">
+                            <div class="inline">
+                                <lightning-button label="הוסף לרשימה את כל הרשויות מהסוגים שסומנו" onclick={addAllOfType}></lightning-button>
+                            </div>
+                            <div class="inline slds-m-top_x-small">
+                                <lightning-input class="grow" type="search" label="חיפוש רשות לפי שם" value={searchText} onchange={handleSearchText} onkeyup={handleSearchKey}></lightning-input>
+                                <lightning-button label="חיפוש" onclick={doSearch} class="align-end"></lightning-button>
+                            </div>
+                            <template lwc:if={hasSearchResults}>
+                                <ul class="results">
+                                    <template for:each={searchResults} for:item="a">
+                                        <li key={a.id}>
+                                            <lightning-button-icon icon-name="utility:add" size="small" alternative-text="הוספה" data-id={a.id} onclick={addAccount} disabled={a.chosen}></lightning-button-icon>
+                                            <span class="slds-m-right_x-small">{a.name}</span>
+                                            <span class="slds-text-color_weak"> · {a.type} · {a.emails}</span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <p class="slds-m-top_small"><strong>ברשימה: {fixedCount} רשויות</strong></p>
+                            <template lwc:if={hasFixed}>
+                                <ul class="results chosen">
+                                    <template for:each={fixedAccounts} for:item="a">
+                                        <li key={a.id}>
+                                            <lightning-button-icon icon-name="utility:close" size="small" alternative-text="הסרה" data-id={a.id} onclick={removeAccount}></lightning-button-icon>
+                                            <span class="slds-m-right_x-small">{a.name}</span>
+                                            <span class="slds-text-color_weak"> · {a.emails}</span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
+                        </div>
+                    </template>
+
+                    <h3 class="section">נוסח</h3>
+                    <lightning-combobox label="תבנית" data-field="templateId" value={form.templateId} options={templateOptions} onchange={handleField}></lightning-combobox>
+                    <lightning-input label="נושא (אחרי &quot;בקשת חופש מידע - &quot;)" required data-field="subject" value={form.subject} onchange={handleField}
+                        field-level-help="אפשר לכתוב {תקופה} והיא תוחלף בתקופה של ההרצה."></lightning-input>
+                    <lightning-textarea label="נוסח הבקשה / טקסט הבקשה בתבנית" data-field="body" value={form.body} onchange={handleField} class="body"
+                        field-level-help="מצייני מקום: {רשות}, {ממונה}, {תקופה}."></lightning-textarea>
+                    <template lwc:if={needsDetail}>
+                        <lightning-textarea label="בעלי התפקידים" required data-field="detail" value={form.detail} onchange={handleField}></lightning-textarea>
+                    </template>
+
+                    <div class="template-fields slds-m-top_small">
+                        <lightning-combobox label="תקופת הבקשה" data-field="periodMode" value={form.periodMode} options={periodModes} onchange={handleField}
+                            required={needsPeriod}></lightning-combobox>
+                        <template lwc:if={isPeriodPrev}>
+                            <lightning-combobox label="יחידת תקופה" data-field="periodUnit" value={form.periodUnit} options={periodUnits} onchange={handleField}></lightning-combobox>
+                            <p class="hint">{periodExamples}</p>
+                        </template>
+                        <template lwc:if={isPeriodFixed}>
+                            <lightning-input label="תקופה" required data-field="period" value={form.period} onchange={handleField}></lightning-input>
+                        </template>
+                    </div>
+
+                    <h3 class="section">בטיחות והודעות</h3>
+                    <div class="grid">
+                        <lightning-input type="number" label="מקסימום רשויות בלי אישור" data-field="maxRecipients" value={form.maxRecipients} placeholder={maxPlaceholder} onchange={handleField} min="1"
+                            field-level-help="אם בהרצה יש יותר רשויות, היא נעצרת ומחכה ל&quot;אשר ושלח&quot;."></lightning-input>
+                        <lightning-input type="email" label="מייל להודעה אחרי כל הרצה" data-field="notifyEmail" value={form.notifyEmail} onchange={handleField}
+                            field-level-help="ריק = המייל של בעל התזמון."></lightning-input>
+                    </div>
+                    <lightning-input type="checkbox" label="עותק מוסתר ל-foi@htl.org.il" data-field="bcc" checked={form.bcc} onchange={handleField} class="slds-m-top_x-small"></lightning-input>
+
+                    <h3 class="section">קבצים מצורפים</h3>
+                    <p class="hint">{pendingFilesText}</p>
+                    <template lwc:if={canUpload}>
+                        <lightning-file-upload label="צירוף קבצים לכל הרצה" record-id={form.id} onuploadfinished={handleUpload} multiple></lightning-file-upload>
+                        <template lwc:if={hasFormFiles}>
+                            <ul class="results">
+                                <template for:each={formFiles} for:item="f">
+                                    <li key={f.documentId}>
+                                        <lightning-button-icon icon-name="utility:close" size="small" alternative-text="הסרה" data-id={f.documentId} onclick={deleteFile}></lightning-button-icon>
+                                        <span class="slds-m-right_x-small">{f.title}</span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                    </template>
+                    <template lwc:else>
+                        <p class="hint">אפשר לצרף קבצים אחרי השמירה הראשונה.</p>
+                    </template>
+                </div>
+            </lightning-card>
+        </template>
+
+        <!-- פרטי תזמון -->
+        <template lwc:if={detail}>
+            <lightning-card title={detail.row.name} icon-name="standard:timeslot">
+                <div slot="actions">
+                    <lightning-button label="הרצת ניסיון של ההרצה הבאה" icon-name="utility:preview" onclick={handleDry}></lightning-button>
+                    <lightning-button-icon icon-name="utility:close" alternative-text="סגירה" onclick={closeDetail} class="slds-m-right_x-small"></lightning-button-icon>
+                </div>
+                <div class="slds-p-horizontal_medium">
+                    <p><strong>{detail.row.status}</strong> · {detail.row.frequency} · {detail.row.selection} · תבנית: {detail.row.templateName}</p>
+                    <p>נושא: {detail.row.subject}</p>
+                    <template lwc:if={hasDetailFiles}>
+                        <p>קבצים:
+                            <template for:each={detailFiles} for:item="f"><span key={f.documentId} class="slds-m-right_x-small">{f.title}</span></template>
+                        </p>
+                    </template>
+
+                    <template lwc:if={dry}>
+                        <div class="dry slds-m-top_small">
+                            <h3 class="section">הרצת ניסיון: {dry.runAtText}</h3>
+                            <template lwc:if={dry.pausedAll}>
+                                <p class="slds-text-color_error">כל התזמונים מושהים כרגע, ולכן ההרצה לא תתבצע.</p>
+                            </template>
+                            <div class="stats">
+                                <div class="stat ok"><div class="num">{dry.recipients}</div>רשויות עם כתובת</div>
+                                <div class="stat warn"><div class="num">{dry.missing}</div>ללא כתובת (ידולגו)</div>
+                                <div class="stat"><div class="num">{dry.maxRecipients}</div>תקרה</div>
+                            </div>
+                            <template lwc:if={dry.overMax}>
+                                <p class="slds-text-color_error slds-m-top_x-small">מעל התקרה: ההרצה תיעצר ותחכה לאישור.</p>
+                            </template>
+                            <template lwc:if={dry.noAddressNames}>
+                                <p class="hint">בבחירה אבל בלי בקשה מתוזמנת (אין כתובת ממונה, או שהבקשה בוטלה): {dry.noAddressNames}</p>
+                            </template>
+                            <template lwc:if={dry.missingNames}>
+                                <p class="hint">ללא כתובת: {dry.missingNames}</p>
+                            </template>
+                            <p class="slds-m-top_x-small">תקופה: {dry.period}</p>
+                            <div class="sample slds-m-top_x-small">
+                                <div class="sample-head">
+                                    <div><strong>מאת:</strong> {dry.fromAddress}</div>
+                                    <div><strong>אל:</strong> {dry.sampleAuthority} ({dry.sampleTo})</div>
+                                    <div><strong>נושא:</strong> {dry.subject}</div>
+                                </div>
+                                <lightning-formatted-rich-text value={dry.sampleHtml}></lightning-formatted-rich-text>
+                            </div>
+                        </div>
+                    </template>
+
+                    <h3 class="section">הבקשות המתוזמנות ({casesCount})</h3>
+                    <p class="hint">כל בקשה היא Case בסטטוס "מתוזמנת". אפשר לפתוח אותה, לערוך את הנושא והנוסח ולצרף קבצים (למשל אישור תשלום אגרה): המייל יישלח ממנה במועד, עם הנוסח והקבצים שלה. עריכה בתזמון לא דורסת נוסח שנערך ב-Case.</p>
+                    <template lwc:if={hasCases}>
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                            <thead>
+                                <tr>
+                                    <th>בקשה</th>
+                                    <th>רשות</th>
+                                    <th>נושא</th>
+                                    <th>מועד שליחה</th>
+                                    <th>קבצים</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={detailCases} for:item="c">
+                                    <tr key={c.id}>
+                                        <td><a href={c.url} target="_blank">{c.caseNumber}</a></td>
+                                        <td class="slds-cell-wrap">{c.authority}</td>
+                                        <td class="slds-cell-wrap">{c.subject}</td>
+                                        <td>{c.sendText}</td>
+                                        <td>{c.files}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <template lwc:else>
+                        <p class="hint">אין בקשות מתוזמנות.</p>
+                    </template>
+
+                    <h3 class="section">היסטוריית הרצות</h3>
+                    <template lwc:if={hasHistory}>
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                            <thead>
+                                <tr>
+                                    <th>בקשה רוחבית</th>
+                                    <th>נשלחה</th>
+                                    <th>מצב</th>
+                                    <th>תקופה</th>
+                                    <th>נבחרו</th>
+                                    <th>נשלחו</th>
+                                    <th>נכשלו</th>
+                                    <th>ללא כתובת</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={detailHistory} for:item="h">
+                                    <tr key={h.id}>
+                                        <td><a href={h.url} target="_blank">{h.name}</a></td>
+                                        <td>{h.createdText}</td>
+                                        <td>{h.status}</td>
+                                        <td class="slds-cell-wrap">{h.period}</td>
+                                        <td>{h.selected}</td>
+                                        <td>{h.sent}</td>
+                                        <td>{h.failed}</td>
+                                        <td>{h.missing}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <template lwc:else>
+                        <p class="hint">עדיין לא היו הרצות.</p>
+                    </template>
+                </div>
+            </lightning-card>
+        </template>
+    </div>
+</template>

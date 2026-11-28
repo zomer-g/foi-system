@@ -1,0 +1,205 @@
+<template>
+    <template lwc:if={error}>
+        <div class="slds-box slds-theme_shade slds-text-color_error">שגיאה בטעינת פרטי הרשות: {error}</div>
+    </template>
+
+    <!-- Account page, main column: the facts needed to write to / pay the authority -->
+    <template lwc:if={isSummary}>
+        <article class="slds-card htl">
+            <div class="htl__body">
+                <div class="block">
+                    <div class="label">{commissionerTitle}</div>
+                    <template lwc:if={hasCommissioner}>
+                        <template for:each={commissioners} for:item="p">
+                            <div key={p.id} class="person">
+                                <a href={p.url} class="name">{p.name}</a>
+                                <template lwc:if={p.email}>
+                                    <div class="line">
+                                        <lightning-icon icon-name="utility:email" size="x-small" class="ico"></lightning-icon>
+                                        <a href={p.mailto} class="ltr">{p.email}</a>
+                                        <lightning-button-icon icon-name="utility:copy" variant="bare" size="small" alternative-text="העתק אימייל"
+                                            title="העתק אימייל" data-text={p.email} onclick={handleCopy}></lightning-button-icon>
+                                    </div>
+                                </template>
+                                <template lwc:if={p.phone}>
+                                    <div class="line">
+                                        <lightning-icon icon-name="utility:call" size="x-small" class="ico"></lightning-icon>
+                                        <span class="ltr">{p.phone}</span>
+                                    </div>
+                                </template>
+                                <template lwc:if={p.fax}>
+                                    <div class="line">
+                                        <lightning-icon icon-name="utility:print" size="x-small" class="ico"></lightning-icon>
+                                        <span>פקס&nbsp;</span><span class="ltr">{p.fax}</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </template>
+                    <template lwc:else>
+                        <div class="warn">
+                            <lightning-icon icon-name="utility:warning" size="x-small" variant="warning" class="ico"></lightning-icon>
+                            אין ממונה פעיל ברשות זו
+                        </div>
+                    </template>
+                    <template lwc:if={hasAuthLines}>
+                        <div class="person">
+                            <template lwc:if={authPhone}>
+                                <div class="line">
+                                    <lightning-icon icon-name="utility:call" size="x-small" class="ico"></lightning-icon>
+                                    <span>הרשות&nbsp;</span><span class="ltr">{authPhone}</span>
+                                </div>
+                            </template>
+                            <template lwc:if={authFax}>
+                                <div class="line">
+                                    <lightning-icon icon-name="utility:print" size="x-small" class="ico"></lightning-icon>
+                                    <span>פקס הרשות&nbsp;</span><span class="ltr">{authFax}</span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <template lwc:if={auth.address}>
+                    <div class="block">
+                        <div class="label">כתובת למשלוח דואר</div>
+                        <div class="line">
+                            <span>{auth.address}</span>
+                            <lightning-button-icon icon-name="utility:copy" variant="bare" size="small" alternative-text="העתק כתובת"
+                                title="העתק כתובת" data-text={auth.address} onclick={handleCopy}></lightning-button-icon>
+                        </div>
+                    </div>
+                </template>
+
+                <template lwc:if={auth.bank}>
+                    <div class="block">
+                        <div class="label">
+                            תשלום אגרה
+                            <template lwc:if={auth.bankFromParent}><span class="muted"> (פרטי רשות האם)</span></template>
+                        </div>
+                        <div class="bank">
+                            <span class="bank__text">{auth.bank}</span>
+                            <lightning-button label="העתק" icon-name="utility:copy" size="small" data-text={auth.bank}
+                                onclick={handleCopy}></lightning-button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </article>
+    </template>
+
+    <!-- Account page, sidebar: contacts (active commissioner first) and child authorities -->
+    <template lwc:if={isPeople}>
+        <template lwc:if={hasContacts}>
+            <article class="slds-card htl">
+                <div class="htl__head">{peopleTitle}</div>
+                <div class="htl__body">
+                    <template for:each={contacts} for:item="p">
+                        <div key={p.id} class={p.rowClass}>
+                            <a href={p.url} class="name">{p.name}</a>
+                            <template lwc:if={p.active}><span class="badge badge_ok">ממונה</span></template>
+                            <template lwc:if={p.retired}><span class="badge badge_off">קודם</span></template>
+                            <template lwc:if={p.role}><span class="badge">{p.role}</span></template>
+                            <template lwc:if={p.email}>
+                                <div class="line small">
+                                    <a href={p.mailto} class="ltr">{p.email}</a>
+                                    <lightning-button-icon icon-name="utility:copy" variant="bare" size="x-small" alternative-text="העתק אימייל"
+                                        title="העתק אימייל" data-text={p.email} onclick={handleCopy}></lightning-button-icon>
+                                </div>
+                            </template>
+                            <template lwc:if={p.phone}>
+                                <div class="line small"><span class="ltr">{p.phone}</span></div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </article>
+        </template>
+        <template lwc:if={hasChildren}>
+            <article class="slds-card htl">
+                <div class="htl__head">{childTitle}</div>
+                <div class="htl__body children">
+                    <template for:each={children} for:item="c">
+                        <div key={c.id} class="line small">
+                            <a href={c.url}>{c.name}</a>
+                            <template lwc:if={c.type}><span class="muted">&nbsp;· {c.type}</span></template>
+                        </div>
+                    </template>
+                </div>
+            </article>
+        </template>
+    </template>
+
+    <!-- Contact page, main column: the person -->
+    <template lwc:if={isContact}>
+        <article class="slds-card htl">
+            <div class="htl__body">
+                <div class="block">
+                    <div class="line">
+                        <span class="name big">{contact.name}</span>
+                        <template lwc:if={contactBadge}><span class={contactBadge.cls}>{contactBadge.label}</span></template>
+                    </div>
+                    <template lwc:if={contact.title}><div class="muted">{contact.title}</div></template>
+                    <template lwc:if={auth}>
+                        <div class="line"><a href={auth.url}>{auth.name}</a></div>
+                    </template>
+                </div>
+                <div class="block">
+                    <template lwc:if={contact.email}>
+                        <div class="line">
+                            <lightning-icon icon-name="utility:email" size="x-small" class="ico"></lightning-icon>
+                            <a href={contact.mailto} class="ltr">{contact.email}</a>
+                            <lightning-button-icon icon-name="utility:copy" variant="bare" size="small" alternative-text="העתק אימייל"
+                                title="העתק אימייל" data-text={contact.email} onclick={handleCopy}></lightning-button-icon>
+                        </div>
+                    </template>
+                    <template lwc:if={contact.phone}>
+                        <div class="line">
+                            <lightning-icon icon-name="utility:call" size="x-small" class="ico"></lightning-icon>
+                            <span class="ltr">{contact.phone}</span>
+                        </div>
+                    </template>
+                    <template lwc:if={contact.fax}>
+                        <div class="line">
+                            <lightning-icon icon-name="utility:print" size="x-small" class="ico"></lightning-icon>
+                            <span>פקס&nbsp;</span><span class="ltr">{contact.fax}</span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </article>
+    </template>
+
+    <!-- Contact page, sidebar: the authority's address and fee details -->
+    <template lwc:if={isAuthority}>
+        <article class="slds-card htl">
+            <div class="htl__head"><a href={auth.url}>{auth.name}</a></div>
+            <div class="htl__body">
+                <template lwc:if={auth.type}><div class="muted block">{auth.type}<template lwc:if={auth.parentName}> · תחת <a href={auth.parentUrl}>{auth.parentName}</a></template></div></template>
+                <template lwc:if={auth.address}>
+                    <div class="block">
+                        <div class="label">כתובת למשלוח דואר</div>
+                        <div class="line">
+                            <span>{auth.address}</span>
+                            <lightning-button-icon icon-name="utility:copy" variant="bare" size="small" alternative-text="העתק כתובת"
+                                title="העתק כתובת" data-text={auth.address} onclick={handleCopy}></lightning-button-icon>
+                        </div>
+                    </div>
+                </template>
+                <template lwc:if={auth.bank}>
+                    <div class="block">
+                        <div class="label">
+                            תשלום אגרה
+                            <template lwc:if={auth.bankFromParent}><span class="muted"> (פרטי רשות האם)</span></template>
+                        </div>
+                        <div class="bank">
+                            <span class="bank__text">{auth.bank}</span>
+                            <lightning-button label="העתק" icon-name="utility:copy" size="small" data-text={auth.bank}
+                                onclick={handleCopy}></lightning-button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </article>
+    </template>
+</template>

@@ -1,0 +1,301 @@
+<title>חוברת HTL Salesforce</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: one readable RTL column; each document is a sheet with its own sticky copy bar */
+:root {
+  --paper: #f6f7f4;
+  --sheet: #ffffff;
+  --ink: #1d2420;
+  --muted: #5d6862;
+  --rule: #dfe3dd;
+  --accent: #1f6b45;      /* הירוק של הצלחה */
+  --accent-soft: #e5f0e9;
+  --code-bg: #eef1ec;
+  --display: "Frank Ruhl Libre", "David", Georgia, serif;
+  --body: "Assistant", "Segoe UI", Arial, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121614; --sheet: #1a201d; --ink: #e6ebe7; --muted: #9aa6a0; --rule: #2d3530;
+    --accent: #6cc495; --accent-soft: #1f3128; --code-bg: #232b27; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121614; --sheet: #1a201d; --ink: #e6ebe7; --muted: #9aa6a0; --rule: #2d3530;
+  --accent: #6cc495; --accent-soft: #1f3128; --code-bg: #232b27; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.65;
+  direction: rtl; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 28px; }
+header.top { display: grid; gap: 6px; }
+header.top h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); margin: 0; text-wrap: balance; }
+header.top p { margin: 0; color: var(--muted); }
+nav.jump { display: flex; flex-wrap: wrap; gap: 8px; }
+nav.jump a { color: var(--accent); text-decoration: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 14px; font-weight: 600; font-size: 15px; }
+nav.jump a:hover, nav.jump a:focus-visible { background: var(--accent-soft); outline: none; }
+
+section.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--sheet); border-bottom: 1px solid var(--rule); border-radius: 10px 10px 0 0; padding: 14px 22px;
+}
+.bar h2 { font-family: var(--display); font-size: 24px; margin: 0; }
+.bar .meta { color: var(--muted); font-size: 14px; }
+button.copy {
+  font: 600 15px var(--body); color: #fff; background: var(--accent); border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; white-space: nowrap;
+}
+:root[data-theme="dark"] button.copy { color: #0f1a14; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.copy { color: #0f1a14; } }
+button.copy:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+button.copy.done { background: var(--muted); }
+
+.doc { padding: 8px 22px 26px; }
+.doc h3 { font-family: var(--display); font-size: 20px; margin: 26px 0 6px; color: var(--accent); text-wrap: balance; }
+.doc p { margin: 6px 0; }
+.doc ul, .doc ol { margin: 6px 0; padding-inline-start: 22px; }
+.doc li { margin: 3px 0; }
+.doc strong { font-weight: 700; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.num { font-variant-numeric: tabular-nums; }
+.open { border-inline-start: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 4px; margin-top: 10px; }
+.open p { margin: 2px 0; }
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .bar { padding: 12px 14px; flex-wrap: wrap; }
+  .doc { padding: 6px 14px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Salesforce של הצלחה: מה נבנה ואיך משתמשים</h1>
+    <p>htl3 · עודכן ב-30.10.2026 · לכל מסמך כפתור העתקה משלו</p>
+    <nav class="jump"><a href="#summary">סיכום</a><a href="#guide">מדריך הפעלה</a></nav>
+  </header>
+
+  <!-- ===================== סיכום ===================== -->
+  <section class="sheet" id="summary">
+    <div class="bar">
+      <div><h2>סיכום תמציתי</h2><div class="meta">כל מה שהוכנס ל-Salesforce ולשרתים</div></div>
+      <button class="copy" id="copy-summary" data-target="doc-summary">העתקה</button>
+    </div>
+    <div class="doc" id="doc-summary">
+      <h3>1. ניתוח המערכת</h3>
+      <ul>
+        <li>נמצא ש-Salesforce שימש בעיקר כארכיון מיילים: כל מייל פתח תיק, ו-93% מהתיקים נשארו "חדש".</li>
+        <li>נמצאה לולאת התראות של Salesforce עצמו (3,981 תיקים), ומונה הזמנים לפי החוק היה כבוי מאז 2022.</li>
+        <li>הדוח המלא: <code>ניתוח-סיילספורס-HTL.md</code>.</li>
+      </ul>
+
+      <h3>2. משתמשי API לדשבורדים</h3>
+      <ul>
+        <li><code>htl-api-readonly@htl.integration</code>: קריאה בלבד ל-Case, Account, Contact ותיקי בית משפט.</li>
+        <li><code>htl-api-readwrite@htl.integration</code>: קריאה, יצירה ועריכה, בלי מחיקה.</li>
+        <li>לשניהם רישיון Salesforce Integration ו-Permission Set ייעודי. ההוראות להוצאת המפתחות: <code>מדריך-משתמשי-API.md</code>.</li>
+      </ul>
+
+      <h3>3. משתמשים</h3>
+      <ul><li>Andy Worms הועבר מ-System Administrator ל-Standard User. הרישיונות של Andy ושל zomer@octopus נשארו.</li></ul>
+
+      <h3>4. ניקוי תיקים (גיבוי ב-<code>backup/cases-before-2026-10-29.csv</code>)</h3>
+      <ul>
+        <li class="num">נסגרו 7,312 תיקי "מייל מערכת": 4,282 של הצלחה ו-3,030 של המשתמשים האחרים.</li>
+        <li class="num">נסגרו 3,420 תיקים של הצלחה מלפני 29.10.2025, עם הסיבה "סגירה מנהלית - ללא פעילות". בקשה כזו נפתחת מחדש לבד אם מגיע עליה מענה.</li>
+      </ul>
+
+      <h3>5. תהליך הבקשות של הצלחה (אלעד מן)</h3>
+      <ul>
+        <li>סוג רשומה נפרד, "בקשת מידע - הצלחה", עם סטטוסים לפי סעיף 7: נשלחה ← אישור קבלה ← ארכה 7ב ← ארכה 7ג ← צד שלישי (13) ← הוחלט, ממתין למסירה ← מידע מלא / חלקי / נדחתה / התראה / עתירה.</li>
+        <li>מונה זמנים לפי החוק:
+          <ul>
+            <li>30 יום לבקשה, ‎+30 בארכה לפי 7(ב), ‎+60 בארכה לפי 7(ג), ‎+21 כשיש צד שלישי (13).</li>
+            <li>אחרי החלטה: 15 יום למסירת המידע (7(ד)).</li>
+            <li>שדות: "מועד אחרון לפי החוק", "ימים למועד", "מצב מועד".</li>
+          </ul>
+        </li>
+        <li>נתב מיילים אוטומטי (Apex): מסווג כל מייל שמגיע ל-foi@, מקשר את מענה הרשות לבקשה המקורית, מעדכן את התאריכים והסטטוס, וסוגר רעש.</li>
+        <li class="num">על ההיסטוריה: זוהו 2,132 בקשות, ו-899 מתוך 1,718 מענים (52%) קושרו לבקשה שלהם.</li>
+        <li>בכל יום ב-07:00 נוצרת משימה לכל בקשה שהמועד שלה חלף.</li>
+        <li>תצוגות רשימה: בקשות פתוחות, חלף המועד, מענים שלא קושרו.</li>
+        <li>פריסת עמוד עם הקטע "מעקב מועדים - סעיף 7", והיסטוריית שינויים על כל תאריכי הסעיף.</li>
+      </ul>
+
+      <h3>6. תבניות מייל לבקשות</h3>
+      <ul>
+        <li>9 תבניות בתיקייה "בקשות חופש מידע - הצלחה":
+          <ul>
+            <li>בקשה כללית.</li>
+            <li>יומני שרים, נסיעות לחו"ל, ניגוד עניינים, ביקורת פנים, מתנות, דוחות התקשרויות.</li>
+            <li>תזכורת, והתראה לפני עתירה עם ציטוט סעיף 7.</li>
+          </ul>
+        </li>
+        <li>נוספו 3 שדות ב-Case: תקופת הבקשה, שם הרשות, שם הממונה. נוסף גם Permission Set בשם "HTL - תבניות בקשות חופש מידע".</li>
+      </ul>
+
+      <h3>7. בקשה רוחבית</h3>
+      <ul>
+        <li>לשונית "בקשה רוחבית": סינון רשויות לפי סוג או שם, בחירה מרובה, ובקשה אחת שנשלחת לכל הנבחרות.</li>
+        <li>לכל רשות נפתח Case בתהליך של הצלחה, וכל המשלוחים מקובצים ברשומת "בקשה רוחבית".</li>
+        <li>יש הרצת ניסיון שלא יוצרת כלום, וקבוצת בדיקה "זומר לבדיקה" (10 רשויות שהמיילים שלהן מגיעים ל-zomerg+1 עד +10).</li>
+      </ul>
+
+      <h3>8. סנכרון ממונים חודשי (xhostd)</h3>
+      <ul>
+        <li>השירות <code>foi-commissioners-sync</code> מושך את רשימת הממונים מ-data.gov.il (מאגר 813 של משרד המשפטים).</li>
+        <li>מה הוא עושה מול ה-Accounts:
+          <ul>
+            <li>משלים שדות ריקים.</li>
+            <li>מציג פערים לבחירה ידנית.</li>
+            <li>יוצר רשות חדשה, וממונה כ-Contact.</li>
+            <li>לא מוחק דבר.</li>
+          </ul>
+        </li>
+        <li>דף הניהול מוגן ב-SSO של xhostd. ההרצה המתוזמנת היא ב-1 לכל חודש ב-06:00.</li>
+        <li>נוסף שדה פרטי בנק ל-Account. 25 רשויות שחולקות ממונה עם רשות אחרת שויכו אליה כרשות אם.</li>
+      </ul>
+
+      <div class="open">
+        <p><strong>נשאר פתוח:</strong></p>
+        <p>• יצירת ה-External Client App של הדשבורדים והזנת המפתחות ב-xhostd.</p>
+        <p>• Sharing Rule שנותן למשתמש ה-API לכתיבה גישת עריכה לכל התיקים (שלב א' במדריך ה-API), אם עוד לא הוגדר.</p>
+        <p>• שליחת ניסיון של בקשה רוחבית לקבוצת הבדיקה, כשמחוברים כ-foi@.</p>
+        <p class="num">• אישור ההרצה האמיתית הראשונה של סנכרון הממונים, ובדיקה של 39 התאמות ו-413 פערים.</p>
+        <p>• הנתב עוד לא נראה פועל על מייל נכנס חדש. המייל הבא שיגיע ל-foi@ יאמת אותו.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== מדריך ===================== -->
+  <section class="sheet" id="guide">
+    <div class="bar">
+      <div><h2>מדריך הפעלה</h2><div class="meta">איך מפעילים כל פיצ'ר</div></div>
+      <button class="copy" id="copy-guide" data-target="doc-guide">העתקה</button>
+    </div>
+    <div class="doc" id="doc-guide">
+      <h3>א. העבודה היומית על בקשות הצלחה</h3>
+      <ol>
+        <li>ב-Cases בוחרים אחת מתצוגות הרשימה:
+          <ul>
+            <li><strong>הצלחה - בקשות פתוחות</strong></li>
+            <li><strong>הצלחה - חלף המועד</strong></li>
+            <li><strong>הצלחה - מענים שלא קושרו</strong></li>
+          </ul>
+        </li>
+        <li>בכל בקשה, הקטע <strong>מעקב מועדים - סעיף 7</strong> מציג את המועד האחרון לפי החוק, את מספר הימים שנותרו ואת מצב המועד (במועד / מתקרב / חלף).</li>
+        <li>את השלבים נשלחה, אישור קבלה, ארכה 7ב, ארכה 7ג, צד שלישי והוחלט המערכת מעדכנת לבד, לפי המיילים שמגיעים ל-foi@.</li>
+        <li>כשמגיע מענה, הצלחה קובעת ידנית אחד מהסטטוסים: <strong>התקבל מידע מלא</strong> (סוגר את התיק), <strong>התקבל מידע חלקי</strong>, <strong>נדחתה</strong>, <strong>התראה לפני עתירה</strong> או <strong>עתירה</strong>. אחרי שנקבע, המערכת לא דורסת אותו.</li>
+        <li>כשהמידע נמסר, ממלאים <strong>תאריך מסירת המידע</strong>, והמונה נעצר.</li>
+        <li><strong>מענה שלא קושר:</strong> פותחים את התיק, ממלאים <strong>Parent Case</strong> עם הבקשה המקורית, ומשנים את הסטטוס ל"קושר לבקשה". את התאריך המתאים בבקשה (ארכה או החלטה) מעדכנים ידנית.</li>
+        <li>בכל יום ב-07:00 נוצרת משימה "חלף המועד לפי סעיף 7" לכל בקשה שהמועד שלה חלף. זה הזמן לשקול תזכורת, התראה או עתירה.</li>
+        <li><strong>כדי שבקשה תזוהה אוטומטית:</strong> שולחים מ-foi@htl.org.il או מ-lawyer@man-barak.com, משאירים בנושא את המילים "בקשת חופש מידע", ושמים את foi@htl.org.il ב-BCC.</li>
+      </ol>
+
+      <h3>ב. שליחת בקשה בודדת מתבנית</h3>
+      <ol>
+        <li>פותחים Case מסוג "בקשת מידע - הצלחה" וממלאים:
+          <ul>
+            <li><strong>Account</strong>: הרשות.</li>
+            <li><strong>Contact</strong>: הממונה.</li>
+            <li><strong>נושא הבקשה</strong>.</li>
+            <li>לבקשה כללית: את גוף הבקשה ב-<strong>Description</strong>.</li>
+            <li>לתבניות 02, 03, 05, 06 ו-07: <strong>תקופת הבקשה</strong>, למשל "רבעון רביעי 2026 (1.10.2026 עד 31.12.2026)".</li>
+            <li>לתבנית 04: את בעלי התפקידים ב-<strong>תיאור הבקשה</strong>.</li>
+          </ul>
+        </li>
+        <li>Activity ← <strong>Email</strong> ← תבניות ← התיקייה <strong>"בקשות חופש מידע - הצלחה"</strong> ← בוחרים תבנית.</li>
+        <li>From: ‏foi@htl.org.il. To: הממונה. BCC: ‏foi@htl.org.il; lawyer@man-barak.com.</li>
+        <li>בודקים שהמצורפים הם של השנה הנוכחית (אישור ניהול תקין, ייפוי כוח, תעודת שינוי שם), ושולחים. <strong>לא מוחקים "בקשת חופש מידע" מהנושא.</strong></li>
+        <li>תזכורת (08) או התראה לפני עתירה (09) שולחים מתוך ה-Case של הבקשה המקורית. כדאי למלא קודם <strong>מספר פנייה ברשות</strong>.</li>
+        <li>משתמש חדש ששולח מהתבניות צריך את ה-Permission Set ‏"HTL - תבניות בקשות חופש מידע".</li>
+      </ol>
+
+      <h3>ג. בקשה רוחבית לכמה רשויות</h3>
+      <ol>
+        <li>מתחברים כ-<strong>foi@htl.org.il</strong>, ישירות או דרך Login As. כשמחוברים כמשתמש אחר, כפתורי השליחה מושבתים.</li>
+        <li>פותחים את הלשונית <strong>בקשה רוחבית</strong> (<code>htl3.lightning.force.com/lightning/n/HTL_Bulk_Send</code>).</li>
+        <li>ב"סוג גוף" בוחרים סוגים (למשל רשות מקומית או משרד ממשלתי), ואפשר גם לחפש לפי שם.</li>
+        <li>בוחרים רשויות בטבלה, או לוחצים "בחר את כל התוצאות".</li>
+        <li>ממלאים נושא ונוסח, או בוחרים תבנית. אפשר לכתוב <code>{רשות}</code> ו-<code>{ממונה}</code>, והם יוחלפו בשם הרשות והממונה של כל נמען.</li>
+        <li>לוחצים <strong>הרצת ניסיון</strong>. מוצגים מספר הנמענים, הרשויות שאין להן מייל, ומייל לדוגמה. בשלב הזה שום דבר עוד לא נשלח.</li>
+        <li>לוחצים <strong>שליחה</strong>:
+          <ul>
+            <li>לכל רשות נפתח Case בסטטוס "נשלחה", עם מועד של 30 יום.</li>
+            <li>המייל נשלח מה-Case.</li>
+            <li>כל המשלוחים נאספים ברשומת "בקשה רוחבית" אחת.</li>
+          </ul>
+        </li>
+        <li>לבדיקה בלי לשלוח לרשויות אמיתיות, בוחרים בסוג <strong>"זומר לבדיקה"</strong>. המיילים יגיעו ל-zomerg+1 עד zomerg+10.</li>
+      </ol>
+
+      <h3>ד. סנכרון הממונים החודשי</h3>
+      <ol>
+        <li>נכנסים ל-<code>https://foi-zomerg.xhostd.app/sync/admin</code> עם חשבון Google (SSO של xhostd). הגישה מותרת רק ל-zomerg@gmail.com. כדי להוסיף מורשים מוסיפים מיילים למשתנה <code>ADMIN_EMAILS</code>.</li>
+        <li><strong>הרצת ניסיון</strong> מציגה מה ישתנה, בלי לכתוב ל-Salesforce. <strong>הרצה אמיתית</strong> כותבת.</li>
+        <li><strong>התאמות לבדיקה:</strong> מאשרים או דוחים כל התאמה בין שם ברשימה לבין Account. ההחלטה נשמרת גם אחרי שינוי שם.</li>
+        <li><strong>פערים:</strong> לכל ערך שונה בוחרים "להשאיר" או "לקחת מהרשימה". כשמדובר בממונה אחר, אפשר להשאיר את הקיים, להוסיף Contact או להחליף.</li>
+        <li><strong>תזמון:</strong> בדף בוחרים את מצב ההרצה החודשית (כבויה / ניסיון / אמיתית). היא רצה ב-1 לכל חודש ב-06:00.</li>
+        <li>כל הרצה נשמרת ביומן שינויים (ערך קודם ← ערך חדש). אפשר לסנן אותו ולייצא ל-CSV.</li>
+        <li>רשות שנעלמה מהרשימה מופיעה בדוח בלבד, ושום דבר לא נמחק.</li>
+      </ol>
+
+      <h3>ה. חיבור דשבורד דרך ה-API</h3>
+      <ol>
+        <li>Setup ← <strong>External Client App Manager</strong> ← New, לכל משתמש בנפרד: "HTL Dashboard Read" ו-"HTL Dashboard Write".</li>
+        <li>הגדרות האפליקציה:
+          <ul>
+            <li>מסמנים Enable OAuth, נותנים Scope ‏<strong>api</strong>, ומסמנים Enable Client Credentials Flow.</li>
+            <li>ב-Policies מסמנים שוב Client Credentials (זו תיבה שנייה ונפרדת), ובוחרים Run As לפי המשתמש.</li>
+          </ul>
+        </li>
+        <li>Settings ← Consumer Key and Secret ← קוד מהמייל ← מעתיקים ישר ל-xhostd. לא שולחים בצ'אט.</li>
+        <li>משתנים בשרת:
+          <ul>
+            <li><code>SF_LOGIN_URL=https://htl3.my.salesforce.com</code></li>
+            <li><code>SF_API_VERSION=62.0</code></li>
+            <li>זוג <code>SF_RO_CLIENT_ID</code> / <code>SF_RO_CLIENT_SECRET</code> לדשבורד הקריאה.</li>
+            <li>זוג <code>SF_RW_CLIENT_ID</code> / <code>SF_RW_CLIENT_SECRET</code> רק לשרת שצריך לעדכן.</li>
+          </ul>
+        </li>
+        <li>Token: ‏<code>POST https://htl3.my.salesforce.com/services/oauth2/token</code> עם <code>grant_type=client_credentials</code>. ההוראות המלאות: <code>מדריך-משתמשי-API.md</code>.</li>
+      </ol>
+
+      <h3>ו. תחזוקה ושחזור</h3>
+      <ul>
+        <li><strong>הרצת הנתב מחדש על כל ההיסטוריה</strong> (Developer Console ← Execute Anonymous): <code>Database.executeBatch(new HtlBackfillBatch(), 10);</code></li>
+        <li><strong>פריסה מחדש של קוד Apex:</strong> קודם עוצרים את המשימה המתוזמנת "HTL deadline check" (Setup ← Scheduled Jobs), פורסים, ואז מתזמנים אותה מחדש: <code>System.schedule('HTL deadline check (daily 07:00)', '0 0 7 * * ?', new HtlDeadlineJob());</code></li>
+        <li><strong>עדכון התבניות:</strong> עורכים את <code>templates/build.py</code>, מריצים <code>python build.py</code> ופורסים. כשמגיע אישור ניהול תקין חדש, מחליפים את הקובץ המצורף בתבניות 01–07.</li>
+        <li><strong>שחזור מצב התיקים</strong> כפי שהיה לפני השינויים: טוענים את <code>backup/cases-before-2026-10-29.csv</code> עם Data Loader (Update לפי Id).</li>
+        <li><strong>מסמכי עומק:</strong> <code>תהליך-הצלחה-בסיילספורס.md</code>, <code>templates/ניתוח-תבניות.md</code>, <code>foi-commissioners-sync/README.md</code>.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('button.copy').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var el = document.getElementById(btn.dataset.target);
+    var text = el.innerText.replace(/\n{3,}/g, '\n\n').trim();
+    function done(label) {
+      btn.textContent = label; btn.classList.add('done');
+      setTimeout(function () { btn.textContent = 'העתקה'; btn.classList.remove('done'); }, 2200);
+    }
+    function fallback() {
+      var range = document.createRange(); range.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      done('הטקסט מסומן: Ctrl+C');
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { done('הועתק'); }, fallback);
+    } catch (e) { fallback(); }
+  });
+});
+</script>

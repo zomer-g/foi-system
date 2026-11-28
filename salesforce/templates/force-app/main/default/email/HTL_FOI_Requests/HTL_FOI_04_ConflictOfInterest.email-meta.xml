@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>הסדרי ניגוד עניינים, שאלונים וחוות דעת. את בעלי התפקידים כותבים בשדה 'תיאור הבקשה' (Detail_R__c), למשל: סמנכ"לים ומשנים למנכ"ל במשרד.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>04 - הסדרי ניגוד עניינים ושאלונים</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - הסדרי ניגוד עניינים ושאלונים - {{{Case.Detail_R__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

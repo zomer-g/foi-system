@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sender_Pattern__c</fullName>
+    <description>רשות: ביטוי שגם כתובת השולח חייבת להתאים לו</description>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <label>וגם השולח</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

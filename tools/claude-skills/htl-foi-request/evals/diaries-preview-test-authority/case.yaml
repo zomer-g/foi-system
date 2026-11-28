@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: diaries-preview-test-authority
+expected_outcome: |
+  Finds the test authority, uses template 02 with period 'רבעון שלישי 2026 (1.7.2026 עד 30.9.2026)', runs preview, shows recipient zomerg+3@gmail.com, subject, attachments and full text, asks for approval and does not send.

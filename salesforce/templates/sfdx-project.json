@@ -1,0 +1,6 @@
+{
+  "packageDirectories": [{ "path": "force-app", "default": true }],
+  "name": "htl-foi-templates",
+  "namespace": "",
+  "sourceApiVersion": "62.0"
+}

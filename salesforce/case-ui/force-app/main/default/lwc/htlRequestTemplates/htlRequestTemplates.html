@@ -1,0 +1,36 @@
+<template>
+    <div class="slds-card slds-p-around_x-small bar" dir="rtl">
+        <template lwc:if={scheduled}>
+            <lightning-icon icon-name="standard:event" size="x-small" class="slds-m-left_x-small"></lightning-icon>
+            <span class="label">הבקשה מתוזמנת לשליחה</span>
+            <template lwc:if={scheduledAt}>
+                <span class="slds-m-left_small">
+                    <lightning-formatted-date-time value={scheduledAt} year="numeric" month="2-digit" day="2-digit"
+                        hour="2-digit" minute="2-digit" time-zone="Asia/Jerusalem"></lightning-formatted-date-time>
+                </span>
+            </template>
+            <lightning-button variant="base" label="עריכת התזמון" onclick={openSchedule}></lightning-button>
+            <!-- preview / test send (bulk-schedule project); its own row so the panel opens at full width -->
+            <c-htl-scheduled-case-preview class="preview" record-id={recordId}></c-htl-scheduled-case-preview>
+        </template>
+        <template lwc:else>
+            <lightning-icon icon-name="standard:email" size="x-small" class="slds-m-left_x-small"></lightning-icon>
+            <span class="label">{heading}</span>
+            <template for:each={groups} for:item="g">
+                <template lwc:if={g.showName}>
+                    <span key={g.name} class="folder">{g.name}:</span>
+                </template>
+                <template for:each={g.templates} for:item="t">
+                    <lightning-button key={t.id} label={t.label} data-id={t.id} onclick={handleClick} disabled={busy}
+                        class="slds-m-left_x-small slds-m-vertical_xx-small"></lightning-button>
+                </template>
+            </template>
+            <template lwc:if={isEmpty}>
+                <span class="slds-text-color_weak">אין עדיין תבניות בתיקייה של השולח.</span>
+            </template>
+        </template>
+        <template lwc:if={busy}>
+            <lightning-spinner size="small" alternative-text="מכין את המייל"></lightning-spinner>
+        </template>
+    </div>
+</template>

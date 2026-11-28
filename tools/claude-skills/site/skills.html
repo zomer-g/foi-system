@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סקילים לבקשות חופש מידע</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1d1d1b; --muted:#5f5e5a; --line:#e3e2dd; --accent:#1f5fa8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#1f1f1d; --text:#ecebe6; --muted:#a6a59f; --line:#34332f; --accent:#7fb2ee; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 16px 48px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
+  .card h2 { margin:0 0 6px; font-size:1.2rem; }
+  .tag { display:inline-block; font-size:.8rem; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 10px; margin-inline-start:6px; vertical-align:middle; }
+  .btn { display:inline-block; background:var(--accent); color:#fff; text-decoration:none; padding:9px 16px; border-radius:8px; font-weight:600; margin-top:8px; }
+  @media (prefers-color-scheme: dark) { .btn { color:#0d1b2a; } }
+  ol, ul { padding-inline-start:22px; margin:8px 0; }
+  code { font-family:ui-monospace, Consolas, monospace; font-size:.9em; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .note { color:var(--muted); font-size:.92rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>סקילים ל-Claude: בקשות חופש מידע</h1>
+  <p class="lead">שני סקילים שמלמדים את Claude לנסח, לשלוח ולעקוב אחרי בקשות לפי חוק חופש המידע, התשנ"ח-1998.</p>
+
+  <section class="card">
+    <h2>חופש מידע – לכולם <span class="tag">foi-request-il</span></h2>
+    <p>לכל אדם או ארגון. Claude עוזר לנסח בקשה מדויקת שקשה לדחות, למצוא את הממונה על חופש המידע ברשות, לבקש פטור מאגרות כשמגיע, לחשב את המועד האחרון (30/60/120 יום, צד שלישי לפי סעיף 13), ולכתוב תזכורת או התראה לפני עתירה.</p>
+    <a class="btn" href="/skills/foi-request-il.zip" download>הורדה (zip)</a>
+  </section>
+
+  <section class="card">
+    <h2>הצלחה – שליחה מתוך Salesforce <span class="tag">htl-foi-request</span></h2>
+    <p>לצוות של הצלחה – לקידום חברה הוגנת. Claude כותב בקשה לפי 9 התבניות של הצלחה, מציג תצוגה מקדימה מלאה, ואחרי אישור שולח אותה מתוך Case ב-Salesforce, כך שהתשובות והמועדים נרשמים אוטומטית. הוא גם בודק מצב של בקשה קיימת ושולח תזכורת או התראה לפני עתירה.</p>
+    <p class="note">דורש קונקטור Salesforce ב-Claude מחובר ל-htl3, ומשתמש שמורשה לשלוח (foi@htl.org.il או zomer@octopus.org.il). למשתמשים אחרים הסקיל מציג תצוגה מקדימה בלבד.</p>
+    <a class="btn" href="/skills/htl-foi-request.zip" download>הורדה (zip)</a>
+  </section>
+
+  <section class="card">
+    <h2>התקנה</h2>
+    <ol>
+      <li>מורידים את קובץ ה-zip. לא פותחים אותו.</li>
+      <li>ב-claude.ai או ב-Claude Desktop: <b>הגדרות</b> ← <b>יכולות</b> (Capabilities) ← <b>סקילים</b> (Skills).</li>
+      <li>לוחצים <b>העלאת סקיל</b> (Upload skill) ובוחרים את הקובץ.</li>
+      <li>מוודאים שהסקיל מופעל.</li>
+      <li>לסקיל של הצלחה בלבד: <b>הגדרות</b> ← <b>קונקטורים</b> ← <b>Salesforce</b> ← התחברות לכתובת <code>https://htl3.my.salesforce.com</code> עם המשתמש שלכם.</li>
+    </ol>
+    <p>ואז פשוט כותבים בצ'אט, למשל: "תכין בקשת חופש מידע לעיריית חיפה על החוזים עם מפעיל החניונים".</p>
+    <p class="note">ב-Claude Code: פותחים את ה-zip לתוך <code>~/.claude/skills/</code>.</p>
+  </section>
+
+  <p class="note">הסקילים מנסחים ומחשבים מועדים; הם לא מחליפים ייעוץ משפטי. שום מכתב לא נשלח בלי שראיתם אותו ואישרתם.</p>
+</main>
+</body>
+</html>

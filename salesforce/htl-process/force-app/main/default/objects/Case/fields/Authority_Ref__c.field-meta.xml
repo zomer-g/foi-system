@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Authority_Ref__c</fullName>
+    <description>מספר הסימוכין שהרשות נתנה לבקשה; משמש לקישור מענים</description>
+    <externalId>false</externalId>
+    <length>100</length>
+    <required>false</required>
+    <unique>false</unique>
+    <label>מספר פנייה ברשות</label>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+</CustomField>

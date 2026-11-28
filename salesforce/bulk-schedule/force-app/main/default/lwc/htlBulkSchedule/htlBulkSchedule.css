@@ -1,0 +1,113 @@
+.wrap {
+    padding: 0.5rem;
+    position: relative;
+}
+.head-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+.table-wrap {
+    overflow-x: auto;
+}
+tr.selected td {
+    background: #eef4ff;
+}
+.row-actions {
+    white-space: nowrap;
+}
+.row-actions > * {
+    margin-left: 0.25rem;
+}
+.empty {
+    border: 1px dashed #c9c7c5;
+    border-radius: 0.25rem;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #706e6b;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+}
+.section {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 1rem 0 0.5rem;
+    border-bottom: 1px solid #dddbda;
+    padding-bottom: 0.25rem;
+}
+.hint {
+    color: #706e6b;
+    font-size: 0.8rem;
+    margin: 0.25rem 0;
+}
+.types {
+    max-height: 12rem;
+    overflow-y: auto;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+}
+.inline {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+}
+.grow {
+    flex: 1;
+}
+.results {
+    max-height: 14rem;
+    overflow-y: auto;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    margin-top: 0.5rem;
+}
+.results li {
+    padding: 0.15rem 0;
+}
+.template-fields {
+    background: #f3f3f3;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+}
+.body {
+    --slds-c-textarea-sizing-min-height: 8rem;
+}
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.stat {
+    flex: 1 1 8rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+}
+.stat .num {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+.stat.ok .num {
+    color: #2e844a;
+}
+.stat.warn .num {
+    color: #ba0517;
+}
+.sample {
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    padding: 0.75rem;
+    background: #fafaf9;
+    max-height: 30rem;
+    overflow-y: auto;
+}
+.sample-head {
+    border-bottom: 1px solid #dddbda;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+}

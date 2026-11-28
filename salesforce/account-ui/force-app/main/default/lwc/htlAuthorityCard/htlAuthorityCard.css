@@ -1,0 +1,93 @@
+.htl {
+    margin-bottom: 0.75rem;
+}
+.htl__head {
+    padding: 0.75rem 1rem 0;
+    font-weight: 700;
+    font-size: 0.875rem;
+}
+.htl__body {
+    padding: 0.75rem 1rem;
+}
+.block + .block {
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid #e5e5e5;
+}
+.label {
+    font-size: 0.75rem;
+    color: #706e6b;
+    margin-bottom: 0.25rem;
+}
+.person + .person {
+    margin-top: 0.5rem;
+}
+.person_retired {
+    opacity: 0.65;
+}
+.name {
+    font-weight: 700;
+}
+.big {
+    font-size: 1.125rem;
+}
+.line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.125rem;
+}
+.small {
+    font-size: 0.8125rem;
+}
+.ico {
+    --slds-c-icon-color-foreground-default: #706e6b;
+}
+.ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+.muted {
+    color: #706e6b;
+}
+.warn {
+    color: #8c4b02;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+.bank {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: #f3f9f5;
+    border-inline-start: 4px solid #618e75;
+    border-radius: 0.25rem;
+    padding: 0.625rem 0.75rem;
+}
+.bank__text {
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: pre-line;
+    user-select: all;
+}
+.badge {
+    font-size: 0.6875rem;
+    border-radius: 0.75rem;
+    padding: 0 0.5rem;
+    margin-inline-start: 0.375rem;
+}
+.badge_ok {
+    background: #e3f3e8;
+    color: #2e844a;
+}
+.badge_off {
+    background: #f3f3f3;
+    color: #706e6b;
+}
+.children {
+    max-height: 18rem;
+    overflow-y: auto;
+}

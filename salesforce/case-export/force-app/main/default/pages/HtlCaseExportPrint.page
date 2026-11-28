@@ -1,0 +1,90 @@
+<apex:page controller="HtlCaseExportController" showHeader="false" sidebar="false" standardStylesheets="false"
+           applyHtmlTag="false" applyBodyTag="false" docType="html-5.0" title="תיעוד התכתבות">
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8"/>
+<title>בקשה {!header.caseNumber} - תיעוד התכתבות</title>
+<style>
+    @page { size: A4; margin: 16mm 14mm 18mm 14mm;
+            @bottom-center { content: "עמוד " counter(page) " מתוך " counter(pages); font: 9pt Arial, sans-serif; color: #555; } }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, "Segoe UI", "Noto Sans Hebrew", sans-serif; font-size: 10.5pt; color: #111; margin: 0; background: #f3f3f3; }
+    .sheet { max-width: 210mm; margin: 0 auto; background: #fff; padding: 14mm; }
+    .bar { position: sticky; top: 0; background: #0b5cab; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-family: Arial, sans-serif; z-index: 2; }
+    .bar button { font-size: 14px; padding: 6px 14px; border: 0; border-radius: 4px; background: #fff; color: #0b5cab; cursor: pointer; font-weight: bold; }
+    .bar span { font-size: 13px; }
+    h1 { font-size: 16pt; margin: 0 0 8px; }
+    table.hdr { border-collapse: collapse; width: 100%; margin-bottom: 6mm; }
+    table.hdr th, table.hdr td { border: 1px solid #bbb; padding: 4px 6px; text-align: right; vertical-align: top; }
+    table.hdr th { background: #eee; width: 32mm; font-weight: bold; white-space: nowrap; }
+    .msg { border-top: 2px solid #333; padding-top: 3mm; margin-top: 5mm; }
+    .msg h2 { font-size: 11.5pt; margin: 0 0 2mm; }
+    .in h2 .dir { color: #0b5cab; }
+    .out h2 .dir { color: #2e7d32; }
+    .meta { margin: 0 0 2mm; padding: 0; list-style: none; font-size: 9.5pt; }
+    .meta li { margin: 0.5mm 0; overflow-wrap: anywhere; }
+    .meta b { display: inline-block; min-width: 22mm; }
+    .meta .file { display: inline-block; border: 1px solid #ccc; border-radius: 3px; padding: 0 4px; margin: 0 0 1px 3px; font-size: 9pt; }
+    .body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 10pt; line-height: 1.35; border-right: 3px solid #ddd; padding-right: 3mm; unicode-bidi: plaintext; }
+    .err { color: #b00; font-weight: bold; }
+    .foot { margin-top: 8mm; font-size: 8.5pt; color: #666; }
+    @media print {
+        body { background: #fff; }
+        .bar { display: none; }
+        .sheet { max-width: none; padding: 0; }
+        .msg h2, .meta { break-after: avoid; page-break-after: avoid; }
+    }
+</style>
+</head>
+<body>
+<div class="bar">
+    <button type="button" onclick="window.print()">הדפסה / שמירה כ-PDF</button>
+    <span>בחלון ההדפסה בחרו ביעד "שמירה כ-PDF" (Save as PDF).</span>
+</div>
+<div class="sheet">
+<apex:outputPanel rendered="{!NOT(ISBLANK(error))}"><p class="err">{!error}</p></apex:outputPanel>
+<apex:outputPanel rendered="{!ISBLANK(error)}">
+    <h1>תיעוד התכתבות - בקשה {!header.caseNumber}</h1>
+    <table class="hdr">
+        <tr><th>נושא</th><td dir="auto">{!header.subject}</td></tr>
+        <tr><th>רשות</th><td dir="auto">{!header.authority}</td></tr>
+        <tr><th>ממונה</th><td dir="auto">{!header.commissioner}</td></tr>
+        <tr><th>תאריך הבקשה</th><td>{!header.requestDate}</td></tr>
+        <tr><th>מספר פנייה ברשות</th><td dir="auto">{!header.authorityRef}</td></tr>
+        <tr><th>סטטוס</th><td>{!header.status}</td></tr>
+        <tr><th>מועד אחרון לפי החוק</th><td>{!header.legalDeadline}</td></tr>
+        <tr><th>מספר הודעות</th><td>{!header.messageCount} (כולל {!header.childCount} פניות מקושרות)</td></tr>
+    </table>
+    <apex:repeat value="{!messages}" var="m">
+        <div class="msg {!IF(m.incoming, 'in', 'out')}">
+            <h2>{!m.index}. {!m.dateText} | <span class="dir">{!m.direction}</span><apex:outputText rendered="{!NOT(ISBLANK(m.docType))}" value=" | {!m.docType}"/></h2>
+            <ul class="meta">
+                <li><b>מאת:</b> <bdi>{!m.fromText}</bdi></li>
+                <li><b>אל:</b> <bdi>{!m.toText}</bdi></li>
+                <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(m.ccText))}"><li><b>העתק:</b> <bdi>{!m.ccText}</bdi></li></apex:outputPanel>
+                <apex:outputPanel layout="none" rendered="{!NOT(ISBLANK(m.bccText))}"><li><b>העתק מוסתר:</b> <bdi>{!m.bccText}</bdi></li></apex:outputPanel>
+                <li><b>נושא:</b> <bdi>{!m.subject}</bdi></li>
+                <li><b>פנייה:</b> {!m.caseNumber}</li>
+                <apex:outputPanel layout="none" rendered="{!m.hasAttachments}"><li><b>קבצים מצורפים:</b> <apex:repeat value="{!m.attachments}" var="f"><bdi class="file">{!f}</bdi> </apex:repeat></li></apex:outputPanel>
+            </ul>
+            <div class="body">{!m.body}</div>
+        </div>
+    </apex:repeat>
+    <p class="foot">הופק מ-Salesforce ב-{!header.generatedAt} על ידי {!header.generatedBy}.</p>
+</apex:outputPanel>
+</div>
+<script>
+    (function () {
+        var framed = false;
+        try { framed = window.self !== window.top; } catch (e) { framed = true; }
+        if (framed) {
+            // Development Mode wraps the page in a frame: reopen it top-level so the whole document prints
+            var url = location.href + (location.href.indexOf('devconsole=1') < 0 ? '&core.apexpages.request.devconsole=1' : '');
+            try { window.top.location.replace(url); return; } catch (e) { /* fall through and print the frame */ }
+        }
+        window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });
+    })();
+</script>
+</body>
+</html>
+</apex:page>

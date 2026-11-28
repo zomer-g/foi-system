@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathAssistant xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <entityName>Case</entityName>
+    <fieldName>Status</fieldName>
+    <masterLabel>בקשת מידע</masterLabel>
+    <pathAssistantSteps>
+        <fieldNames>close_reason__c</fieldNames>
+        <fieldNames>Del_d__c</fieldNames>
+        <info>&lt;p&gt;לבחור את סיבת הסגירה.&lt;/p&gt;</info>
+        <picklistValueName>Closed</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Comments</fieldNames>
+        <info>&lt;p&gt;מיצוי הליכים.&lt;/p&gt;</info>
+        <picklistValueName>Escalated</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Request_d__c</fieldNames>
+        <fieldNames>AccountId</fieldNames>
+        <fieldNames>ContactId</fieldNames>
+        <fieldNames>Subject_R__c</fieldNames>
+        <info>&lt;p&gt;הבקשה הוגשה. לפי סעיף 7(א) הרשות צריכה להחליט תוך 30 יום מתאריך הבקשה.&lt;/p&gt;</info>
+        <picklistValueName>New</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>Approve_d__c</fieldNames>
+        <fieldNames>Del_d__c</fieldNames>
+        <info>&lt;p&gt;הבקשה אושרה. לפי סעיף 7(ד) המידע נמסר תוך 15 יום מההחלטה.&lt;/p&gt;</info>
+        <picklistValueName>Open</picklistValueName>
+    </pathAssistantSteps>
+    <pathAssistantSteps>
+        <fieldNames>EB_d__c</fieldNames>
+        <fieldNames>EC_d__c</fieldNames>
+        <info>&lt;p&gt;ארכה לפי סעיף 7(ב) (30 יום) או 7(ג) (60 יום נוספים).&lt;/p&gt;</info>
+        <picklistValueName>Pending</picklistValueName>
+    </pathAssistantSteps>
+    <recordTypeName>requestRT</recordTypeName>
+</PathAssistant>

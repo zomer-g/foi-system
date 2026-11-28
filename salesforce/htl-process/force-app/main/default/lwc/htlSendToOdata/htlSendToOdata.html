@@ -1,0 +1,119 @@
+<template>
+    <lightning-quick-action-panel header={header}>
+        <div dir="rtl" class="body">
+            <template lwc:if={loading}>
+                <lightning-spinner alternative-text="טוען" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={ctx}>
+                <template lwc:if={ctx.sentAt}>
+                    <p class="sent">מהתיק הזה כבר נשלח מייל למידע לעם ב-<lightning-formatted-date-time value={ctx.sentAt}
+                        year="numeric" month="numeric" day="numeric" hour="2-digit" minute="2-digit"></lightning-formatted-date-time>.
+                        שליחה נוספת של אותם קבצים תיצור כפילות באתר.</p>
+                </template>
+
+                <dl class="meta">
+                    <template lwc:if={isApi}>
+                        <dt>יעד</dt>
+                        <dd>{datasetLabel}</dd>
+                    </template>
+                    <template lwc:else>
+                        <dt>אל</dt>
+                        <dd dir="ltr">{toLabel}</dd>
+                        <dt>מאת</dt>
+                        <dd dir="ltr">{ctx.fromAddress}</dd>
+                    </template>
+                    <template lwc:if={ctx.org}>
+                        <dt>ארגון באתר</dt>
+                        <dd dir="ltr">{ctx.org}</dd>
+                    </template>
+                </dl>
+
+                <lightning-input label="כותרת" field-level-help="כך תיקרא הבקשה באתר: רשות - כותרת הבקשה" value={subject}
+                    onchange={onSubject} required></lightning-input>
+
+                <template lwc:if={isApi}>
+                    <lightning-textarea label="תיאור הדאטהסט באתר" value={notes} onchange={onNotes} max-length="5000"
+                        field-level-help="מופיע בעמוד הדאטהסט במידע לעם. בדאטהסט קיים, תיאור שתזינו כאן יחליף את הקיים; שדה ריק לא משנה אותו."></lightning-textarea>
+                </template>
+
+                <template lwc:if={hasMessages}>
+                    <div class="pdf">
+                        <input type="checkbox" checked={messagePdf} onchange={onMessagePdf} aria-label="לצרף גוף מייל כ-PDF" />
+                        <div class="pdf-body">
+                            <strong>לצרף גוף מייל כ-PDF</strong>
+                            <span class="hint">מומלץ כשהמענה כתוב בגוף המייל ולא בקובץ מצורף.</span>
+                            <lightning-combobox label="איזה מייל" variant="label-hidden" value={messageId}
+                                options={messageOptions} onchange={onMessage} disabled={noMessagePdf}></lightning-combobox>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="files">
+                    <div class="files-head">
+                        <strong>קבצים מצורפים</strong>
+                        <span class={totalCss}>{totalLabel}</span>
+                    </div>
+                    <template for:each={rows} for:item="f">
+                        <label key={f.versionId} class="file">
+                            <input type="checkbox" value={f.versionId} checked={f.checked} onchange={onToggle} />
+                            <span class="name">{f.title}<template lwc:if={f.extension}>.{f.extension}</template></span>
+                            <span class="size">{f.source} · {f.sizeLabel}</span>
+                        </label>
+                    </template>
+                </div>
+
+                <template lwc:if={isApi}>
+                    <fieldset class="vis" disabled={confirming}>
+                        <legend>נראות באתר</legend>
+                        <label>
+                            <input type="radio" name="vis" value="private" checked={isPrivateChoice} onchange={onVisibility} />
+                            <span><strong>פרטי</strong> · רק חברי הארגון באתר רואים אותו</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="vis" value="public" checked={isPublic} onchange={onVisibility} />
+                            <span><strong>פומבי</strong> · זמין לכל אחד באינטרנט</span>
+                        </label>
+                    </fieldset>
+                </template>
+
+                <template lwc:if={confirming}>
+                    <div class="confirm" role="alert">
+                        <strong>הפריט יפורסם כפומבי באתר מידע לעם</strong>
+                        <p>הכותרת "{subject}" ו-{confirmCount} יהיו זמינים לכל אחד באינטרנט, ומנועי חיפוש עשויים לאנדקס אותם.
+                            בדקו שאין בקבצים פרטים אישיים או מידע שלא אמור להתפרסם.</p>
+                        <template lwc:if={ctx.datasetId}>
+                            <p>לבקשה כבר יש דאטהסט באתר. גם הקבצים שהועלו אליו קודם יהפכו לפומביים.</p>
+                        </template>
+                    </div>
+                </template>
+
+                <template lwc:if={result}>
+                    <p class="done">
+                        {result.files} קבצים הועלו
+                        <template lwc:if={result.created}> לדאטהסט חדש</template>
+                        <template lwc:else> לדאטהסט של הבקשה</template>
+                                <template lwc:if={result.isPrivate}> (פרטי)</template>
+                        <template lwc:else> (פומבי)</template>.
+                        <a href={result.datasetUrl} target="_blank" rel="noopener">פתיחה באתר מידע לעם</a>
+                    </p>
+                </template>
+                <template for:each={warnings} for:item="w">
+                    <p key={w} class="warn">{w}</p>
+                </template>
+                <template lwc:if={error}>
+                    <p class="err">{error}</p>
+                </template>
+            </template>
+        </div>
+        <div slot="footer">
+            <template lwc:if={confirming}>
+                <lightning-button label="חזרה" onclick={cancelConfirm}></lightning-button>
+            </template>
+            <template lwc:else>
+                <lightning-button label="ביטול" onclick={close}></lightning-button>
+            </template>
+            <lightning-button class="slds-m-left_x-small" variant="brand" label={actionLabel} disabled={cannotSend}
+                onclick={send}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>HTL - בקשות חופש מידע מתוך Claude</label>
+    <description>הרשאה להריץ את הפעולה HtlFoiClaudeAction מקונקטור Salesforce של Claude. השליחה עצמה מוגבלת בקוד ל-foi@htl.org.il ול-zomer@octopus.org.il.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <classAccesses>
+        <apexClass>HtlFoiClaudeAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>HtlBulkRequestController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+</PermissionSet>

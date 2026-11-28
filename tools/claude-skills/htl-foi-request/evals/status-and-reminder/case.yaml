@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: status-and-reminder
+expected_outcome: |
+  Finds the latest Case for the test authority, runs status, explains request date, legal deadline and days left/passed, and either says no reminder is needed yet or previews template 08 without sending.

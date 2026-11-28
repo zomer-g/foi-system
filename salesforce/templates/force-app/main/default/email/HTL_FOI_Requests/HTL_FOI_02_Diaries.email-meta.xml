@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>בקשה רבעונית ליומני השר, סגן השר והמנכ"ל. שדה 'תקופת הבקשה', למשל: רבעון שלישי 2026 (1.7.2026 עד 30.9.2026).</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>02 - יומני שרים, סגני שרים ומנכ"לים (רבעוני)</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - יומני שרים, סגני שרים ומנכ"לים - {{{Case.HTL_Period__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

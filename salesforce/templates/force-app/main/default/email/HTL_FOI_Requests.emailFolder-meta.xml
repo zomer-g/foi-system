@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplateFolder xmlns="http://soap.sforce.com/2006/04/metadata">
+    <folderShares>
+        <accessLevel>Manage</accessLevel>
+        <sharedTo>zomerg@gmail.com</sharedTo>
+        <sharedToType>User</sharedToType>
+    </folderShares>
+    <folderShares>
+        <accessLevel>Manage</accessLevel>
+        <sharedTo>foi@htl.org.il</sharedTo>
+        <sharedToType>User</sharedToType>
+    </folderShares>
+    <name>בקשות חופש מידע - הצלחה</name>
+</EmailTemplateFolder>

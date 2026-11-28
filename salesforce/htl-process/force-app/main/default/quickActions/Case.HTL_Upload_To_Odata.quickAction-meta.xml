@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionSubtype>ScreenAction</actionSubtype>
+    <description>העלאה ישירה של כותרת הבקשה והקבצים לאתר מידע לעם, בלי מייל (דרך השירות foi-commissioners-sync ב-xhostd)</description>
+    <label>מידע לעם API</label>
+    <lightningWebComponent>htlUploadToOdata</lightningWebComponent>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>LightningWebComponent</type>
+</QuickAction>

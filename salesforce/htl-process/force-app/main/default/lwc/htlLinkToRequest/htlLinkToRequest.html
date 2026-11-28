@@ -1,0 +1,64 @@
+<template>
+    <lightning-quick-action-panel header="שיוך לבקשה">
+        <div dir="rtl" class="body">
+            <template lwc:if={loading}>
+                <lightning-spinner alternative-text="טוען" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={ctx}>
+                <p class="mail">
+                    <strong>המייל:</strong> {ctx.subject}
+                    <template lwc:if={ctx.fromAddress}> · {ctx.fromAddress}</template>
+                </p>
+
+                <div class="detected">
+                    <span>{ctx.detectedBy}: <strong>{ctx.detectedType}</strong></span>
+                    <template lwc:if={ctx.isLinked}>
+                        <span> · משויך לבקשה {ctx.currentParentNumber}</span>
+                    </template>
+                    <template lwc:if={typeChanged}>
+                        <span class="change"> · יעודכן ל: <strong>{docType}</strong>. התאריך שמולא לפי הסיווג הקודם יוסר מהבקשה, אם אין מענה אחר שמגבה אותו.</span>
+                    </template>
+                </div>
+
+                <div class="row">
+                    <lightning-combobox class="grow" label="סוג המסמך" value={docType} options={ctx.types}
+                        onchange={onType}></lightning-combobox>
+                    <lightning-input type="date" label="תאריך המסמך" value={docDate} onchange={onDate}></lightning-input>
+                </div>
+
+                <lightning-input type="search" label="הבקשה" placeholder="חיפוש לפי נושא, מספר תיק, רשות או מספר פנייה"
+                    value={term} onchange={onSearch}></lightning-input>
+
+                <div class="list" role="radiogroup" aria-label="בחירת בקשה">
+                    <template for:each={rows} for:item="r">
+                        <label key={r.id} class={r.css}>
+                            <input type="radio" name="req" value={r.id} checked={r.checked} onchange={onPick} />
+                            <span class="txt">
+                                <span class="subj">{r.subject}</span>
+                                <span class="meta">
+                                    {r.caseNumber}
+                                    <template lwc:if={r.account}> · {r.account}</template>
+                                    <template lwc:if={r.requestDate}> · {r.requestDate}</template>
+                                    · {r.status}
+                                    <template lwc:if={r.suggested}> · <b>אותה רשות</b></template>
+                                </span>
+                            </span>
+                        </label>
+                    </template>
+                    <template lwc:if={noRows}>
+                        <p class="empty">לא נמצאו בקשות. נסו מילה אחרת מהנושא או את מספר התיק.</p>
+                    </template>
+                </div>
+
+                <template lwc:if={error}>
+                    <p class="err">{error}</p>
+                </template>
+            </template>
+        </div>
+        <div slot="footer">
+            <lightning-button label="ביטול" onclick={close}></lightning-button>
+            <lightning-button class="slds-m-left_x-small" variant="brand" label={saveLabel} disabled={cannotSave}
+                onclick={save}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

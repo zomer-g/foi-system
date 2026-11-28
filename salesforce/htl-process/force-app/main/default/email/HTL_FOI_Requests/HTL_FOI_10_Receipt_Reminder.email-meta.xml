@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>בקשה מהממונה לאשר קבלת בקשה שנשלחה לפני 14 יום ויותר ולא אושרה. השם והכתובת בחתימה הם של מי ששולח, כך שהתבנית מתאימה לכל ארגון. אין בנושא את המילה "תזכורת", כדי שהנתב לא יסמן את הבקשה כהתראה לפני עתירה. תשובת הרשות מסווגת כאישור קבלה. הבדיקה היומית (HtlReceiptReminder) יוצרת משימה לשלוח אותה.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>10 - בקשה לאישור קבלת בקשה</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשה לאישור קבלת בקשת חופש מידע - {{{Case.Subject}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: generic-request-drafting
+expected_outcome: |
+  Uses template 01 with a short subject and a numbered body (agreements incl. appendices/extensions, payments per year/vendor, period with explicit dates), previews, and does not send.

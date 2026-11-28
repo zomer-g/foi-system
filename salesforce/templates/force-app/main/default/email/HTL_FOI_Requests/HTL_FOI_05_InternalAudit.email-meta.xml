@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>רשימת דוחות ביקורת הפנים ותכנית העבודה לשנה העוקבת. שדה 'תקופת הבקשה', למשל: שנת 2026.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>05 - רשימת דוחות ביקורת פנים ותכנית עבודה</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - רשימת דוחות ביקורת ותכנית עבודה - {{{Case.HTL_Period__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

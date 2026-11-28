@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recipient_Role__c</fullName>
+    <externalId>false</externalId>
+    <inlineHelpText>לפנייה כללית: לאיזה תפקיד באנשי הקשר של הרשות לשלוח (למשל פניות ציבור), או all לכל אנשי הקשר הפעילים. ריק = הממונה על חופש המידע.</inlineHelpText>
+    <label>תפקיד הנמענים</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Deadline_Status__c</fullName>
+    <externalId>false</externalId>
+    <formula>IF(AND(NOT(ISBLANK(TEXT(HTL_Mail_Category__c))), NOT(ISPICKVAL(HTL_Mail_Category__c, &quot;FOI&quot;))), &quot;&quot;,
+ IF(IsClosed, &quot;סגור&quot;,
+ IF(ISPICKVAL(Status, &quot;מתוזמנת&quot;), &quot;מתוזמנת&quot;,
+ IF(ISBLANK(HTL_Legal_Deadline__c), &quot;המידע נמסר&quot;,
+  CASE(MIN(6, MAX(-1, HTL_Legal_Deadline__c - TODAY())), -1, &quot;חלף המועד&quot;, 6, &quot;במועד&quot;, &quot;המועד מתקרב&quot;)))))</formula>
+    <label>מצב מועד</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

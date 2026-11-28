@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>HtlCaseExportController</members>
+        <members>HtlCaseExportService</members>
+        <members>HtlCaseExportTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>HtlCaseExportPrint</members>
+        <name>ApexPage</name>
+    </types>
+    <types>
+        <members>htlExportMdAction</members>
+        <members>htlExportPdfAction</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Case.HTL_Export_MD</members>
+        <members>Case.HTL_Export_PDF</members>
+        <name>QuickAction</name>
+    </types>
+    <version>62.0</version>
+</Package>

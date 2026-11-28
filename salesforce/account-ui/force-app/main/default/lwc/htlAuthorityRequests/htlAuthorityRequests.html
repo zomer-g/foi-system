@@ -1,0 +1,107 @@
+<template>
+    <article class="slds-card htl">
+        <div class="head">
+            <span class="title">{title}</span>
+            <template lwc:if={loaded}><span class="muted">{summary}</span></template>
+        </div>
+        <template lwc:if={error}>
+            <div class="empty slds-text-color_error">שגיאה בטעינת הבקשות: {error}</div>
+        </template>
+        <template lwc:if={isEmpty}>
+            <div class="empty">עדיין אין בקשות כאן.</div>
+        </template>
+        <template lwc:if={loaded}>
+            <template lwc:if={hasOpen}>
+                <div class="slds-scrollable_x">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>מספר</th>
+                                <th>נושא</th>
+                                <th>סטטוס</th>
+                                <th>נשלחה</th>
+                                <th>מועד חוקי</th>
+                                <th>מצב מועד</th>
+                                <th>רוחבית</th>
+                                <th>נוצרה ע"י</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={openRows} for:item="r">
+                                <tr key={r.id}>
+                                    <td class="nowrap"><a href={r.url}>{r.number}</a></td>
+                                    <td class="subject">{r.subject}</td>
+                                    <td class="nowrap">{r.status}</td>
+                                    <td class="nowrap">{r.requested}</td>
+                                    <td class="nowrap">{r.deadline}</td>
+                                    <td><template lwc:if={r.deadlineStatus}><span class={r.deadlineClass}>{r.deadlineStatus}</span></template></td>
+                                    <td><template lwc:if={r.bulkUrl}><a href={r.bulkUrl}>{r.bulkName}</a></template></td>
+                                    <td class="nowrap">{r.sender}</td>
+                                </tr>
+                            </template>
+                            <template lwc:if={showClosed}>
+                                <tr class="sep"><td colspan="8">סגורות</td></tr>
+                                <template for:each={closedRows} for:item="r">
+                                    <tr key={r.id} class="closed">
+                                        <td class="nowrap"><a href={r.url}>{r.number}</a></td>
+                                        <td class="subject">{r.subject}</td>
+                                        <td class="nowrap">{r.status}</td>
+                                        <td class="nowrap">{r.requested}</td>
+                                        <td class="nowrap">{r.deadline}</td>
+                                        <td></td>
+                                        <td><template lwc:if={r.bulkUrl}><a href={r.bulkUrl}>{r.bulkName}</a></template></td>
+                                        <td class="nowrap">{r.sender}</td>
+                                    </tr>
+                                </template>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+            <template lwc:elseif={showClosed}>
+                <div class="slds-scrollable_x">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>מספר</th>
+                                <th>נושא</th>
+                                <th>סטטוס</th>
+                                <th>נשלחה</th>
+                                <th>מועד חוקי</th>
+                                <th>רוחבית</th>
+                                <th>נוצרה ע"י</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={closedRows} for:item="r">
+                                <tr key={r.id} class="closed">
+                                    <td class="nowrap"><a href={r.url}>{r.number}</a></td>
+                                    <td class="subject">{r.subject}</td>
+                                    <td class="nowrap">{r.status}</td>
+                                    <td class="nowrap">{r.requested}</td>
+                                    <td class="nowrap">{r.deadline}</td>
+                                    <td><template lwc:if={r.bulkUrl}><a href={r.bulkUrl}>{r.bulkName}</a></template></td>
+                                    <td class="nowrap">{r.sender}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+            <template lwc:if={hasAny}>
+                <div class="foot">
+                    <template lwc:if={openMore}>
+                        <lightning-button variant="base" label="טען עוד פתוחות" onclick={loadMoreOpen}></lightning-button>
+                    </template>
+                    <template lwc:if={hasClosed}>
+                        <lightning-button variant="base" label={closedToggleLabel} onclick={toggleClosed}></lightning-button>
+                    </template>
+                    <template lwc:if={closedMore}>
+                        <lightning-button variant="base" label="טען עוד סגורות" onclick={loadMoreClosed}></lightning-button>
+                    </template>
+                    <a href={viewAllUrl}>הצג הכל</a>
+                </div>
+            </template>
+        </template>
+    </article>
+</template>

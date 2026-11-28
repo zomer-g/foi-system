@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>למשתמש האינטגרציה HTL API Read Write: קריאת בקשות ההעלאה למידע לעם (שירות foi-commissioners-sync ב-xhostd)</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.HTL_Odata_Job__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.HTL_Odata_Dataset__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>User.HTL_Odata_Org__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>HTL - גשר מידע לעם</label>
+</PermissionSet>

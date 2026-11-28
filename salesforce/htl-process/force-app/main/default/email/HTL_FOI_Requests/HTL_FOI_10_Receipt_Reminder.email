@@ -1,0 +1,11 @@
+<div dir="rtl" style="direction:rtl;text-align:right;font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#000000">
+<p>לכבוד</p>
+<p>{{{Case.HTL_Commissioner_Name__c}}}</p>
+<p>הממונה על חופש המידע, {{{Case.HTL_Authority_Name__c}}}</p>
+<p><b>הנדון: אישור קבלת בקשת חופש מידע בנושא {{{Case.Subject}}} (מספרנו {{{Case.CaseNumber}}})</b></p>
+<p>ביום {{{Case.Request_d__c}}} נשלחה אליכם בדואר אלקטרוני בקשה לפי חוק חופש המידע, התשנ"ח-1998, בנושא שבנדון, ועד היום לא קיבלנו אישור על קבלתה.</p>
+<p>נודה על אישור קבלת הבקשה ועל מספר הפנייה שניתן לה אצלכם. אם הבקשה לא הגיעה, נא הודיעו לנו ונשלח אותה שוב.</p>
+<p>בברכה,</p>
+<p>{{{Sender.Name}}}</p>
+<p>{{{Sender.Email}}}</p>
+</div>

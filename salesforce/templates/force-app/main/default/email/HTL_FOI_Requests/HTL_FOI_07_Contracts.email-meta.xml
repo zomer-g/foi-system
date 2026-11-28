@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>דוחות התקשרויות לפי נוהל פרסום התקשרויות, והתקשרויות עם יועצים והסדרי ניגוד העניינים שלהם. שדה 'תקופת הבקשה', למשל: השנים 2024 עד 2026.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>07 - דוחות התקשרויות ויועצים</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - דוחות התקשרויות - {{{Case.HTL_Period__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

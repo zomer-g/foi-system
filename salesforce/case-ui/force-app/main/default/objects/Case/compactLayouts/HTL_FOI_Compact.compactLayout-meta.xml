@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CompactLayout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_FOI_Compact</fullName>
+    <fields>CaseNumber</fields>
+    <fields>Status</fields>
+    <fields>HTL_Legal_Deadline__c</fields>
+    <fields>HTL_Deadline_Status__c</fields>
+    <fields>HTL_Days_Left__c</fields>
+    <fields>AccountId</fields>
+    <fields>Request_d__c</fields>
+    <label>בקשת מידע</label>
+</CompactLayout>

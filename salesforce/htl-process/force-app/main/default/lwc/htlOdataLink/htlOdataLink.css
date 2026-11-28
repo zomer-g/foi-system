@@ -1,0 +1,6 @@
+.bar {
+    display: flex;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: var(--slds-g-color-neutral-base-100, #fff);
+}

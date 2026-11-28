@@ -1,0 +1,132 @@
+// Salesforce REST client that acts as one signed-in user. Every call carries that user's own access token, so their
+// profile, permission sets, field-level security and sharing (Case OWD is Private) apply, and Salesforce's audit
+// fields name them. Access tokens live in memory only; the refresh token is read from the session row when needed.
+
+import { pool } from './db.js';
+import { decrypt, encrypt } from './crypto.js';
+
+export const LOGIN = (process.env.SF_LOGIN_URL || 'https://htl3.my.salesforce.com').replace(/\/$/, '');
+export const VERSION = process.env.SF_API_VERSION || '62.0';
+const CLIENT_ID = () => process.env.SF_CLIENT_ID;
+const CLIENT_SECRET = () => process.env.SF_CLIENT_SECRET;
+
+export class SalesforceError extends Error {
+  constructor(status, body, path) {
+    const first = Array.isArray(body) ? body[0] : body;
+    super(first?.message || first?.error_description || first?.error || `Salesforce ${status}`);
+    this.status = status;
+    this.code = first?.errorCode || first?.error;
+    this.path = path;
+  }
+}
+
+// session id hash → { token, at }
+const access = new Map();
+// session id hash → in-flight refresh, so parallel calls never spend a rotated refresh token twice
+const refreshing = new Map();
+
+export function forgetAccess(idHash) {
+  access.delete(idHash);
+}
+
+export function rememberAccess(idHash, token) {
+  access.set(idHash, { token, at: Date.now() });
+}
+
+export async function tokenRequest(params) {
+  const res = await fetch(`${LOGIN}/services/oauth2/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({ client_id: CLIENT_ID(), ...(CLIENT_SECRET() ? { client_secret: CLIENT_SECRET() } : {}), ...params }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token) throw new SalesforceError(res.status, body, '/services/oauth2/token');
+  return body;
+}
+
+export async function revoke(refreshToken) {
+  await fetch(`${LOGIN}/services/oauth2/revoke`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: refreshToken }),
+  }).catch(() => {});
+}
+
+async function refresh(session) {
+  if (!session.refresh_enc) throw new SalesforceError(401, { error: 'session_expired', error_description: 'החיבור ל-Salesforce פג. יש להתחבר מחדש.' });
+  const { rows: [row] } = await pool.query('SELECT refresh_enc FROM sessions WHERE id_hash=$1', [session.id_hash]);
+  if (!row) throw new SalesforceError(401, { error: 'session_expired' });
+  const body = await tokenRequest({ grant_type: 'refresh_token', refresh_token: decrypt(row.refresh_enc) });
+  if (body.refresh_token) {
+    // refresh token rotation: the old one is now spent
+    await pool.query('UPDATE sessions SET refresh_enc=$2 WHERE id_hash=$1', [session.id_hash, encrypt(body.refresh_token)]);
+  }
+  rememberAccess(session.id_hash, body.access_token);
+  return body.access_token;
+}
+
+function accessToken(session, force) {
+  const a = access.get(session.id_hash);
+  if (a && !force) return Promise.resolve(a.token);
+  if (!refreshing.has(session.id_hash)) {
+    refreshing.set(session.id_hash, refresh(session).finally(() => refreshing.delete(session.id_hash)));
+  }
+  return refreshing.get(session.id_hash);
+}
+
+export class Sf {
+  constructor(session) {
+    this.session = session;
+    this.base = session.instance_url.replace(/\/$/, '');
+  }
+
+  // → parsed JSON, or the Response itself when raw is set (file downloads)
+  async request(method, path, body, { raw = false, retried = false } = {}) {
+    const token = await accessToken(this.session, retried);
+    const url = path.startsWith('http') ? path : `${this.base}${path.startsWith('/services/') ? '' : `/services/data/v${VERSION}`}${path}`;
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401 && !retried && this.session.refresh_enc) {
+      forgetAccess(this.session.id_hash);
+      return this.request(method, path, body, { raw, retried: true });
+    }
+    if (raw && res.ok) return res;
+    const text = await res.text();
+    const parsed = text ? safeJson(text) : null;
+    if (!res.ok) throw new SalesforceError(res.status, parsed ?? { message: text.slice(0, 300) }, path.split('?')[0]);
+    return parsed;
+  }
+
+  get(path) { return this.request('GET', path); }
+
+  async query(soql, max = 200) {
+    const out = [];
+    let page = await this.get(`/query?q=${encodeURIComponent(soql)}`);
+    out.push(...page.records);
+    while (!page.done && out.length < max) {
+      page = await this.get(page.nextRecordsUrl);
+      out.push(...page.records);
+    }
+    return out.slice(0, max).map(strip);
+  }
+
+  apex(body) {
+    return this.request('POST', '/services/apexrest/htl/workspace', body);
+  }
+}
+
+function safeJson(t) {
+  try { return JSON.parse(t); } catch { return { message: t.slice(0, 300) }; }
+}
+
+// drop the "attributes" noise from query results, recursively
+export function strip(r) {
+  if (!r || typeof r !== 'object') return r;
+  if (Array.isArray(r)) return r.map(strip);
+  const o = {};
+  for (const [k, v] of Object.entries(r)) if (k !== 'attributes') o[k] = strip(v);
+  return o;
+}

@@ -1,0 +1,60 @@
+.body {
+    display: grid;
+    gap: 0.75rem;
+}
+.mail {
+    color: var(--slds-g-color-neutral-base-30, #444);
+    overflow-wrap: anywhere;
+}
+.detected {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: var(--slds-g-color-neutral-base-95, #f3f3f3);
+}
+.change {
+    color: var(--slds-g-color-warning-base-30, #8c4b02);
+}
+.row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.grow {
+    flex: 1 1 14rem;
+}
+.list {
+    max-height: 18rem;
+    overflow-y: auto;
+    border: 1px solid var(--slds-g-color-border-base-1, #ddd);
+    border-radius: 0.25rem;
+}
+.item {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--slds-g-color-border-base-1, #eee);
+    cursor: pointer;
+}
+.item.picked {
+    background: var(--slds-g-color-brand-base-95, #eef4ff);
+}
+.txt {
+    display: grid;
+    min-width: 0;
+}
+.subj {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.meta {
+    font-size: 0.8125rem;
+    color: var(--slds-g-color-neutral-base-50, #666);
+}
+.empty,
+.err {
+    padding: 0.5rem 0.75rem;
+}
+.err {
+    color: var(--slds-g-color-error-base-40, #ba0517);
+}

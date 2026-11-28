@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Link_Method__c</fullName>
+    <description>איך HtlEmailRouter קישר את התיק לבקשה: header / reference / subject</description>
+    <externalId>false</externalId>
+    <length>40</length>
+    <required>false</required>
+    <unique>false</unique>
+    <label>אופן קישור לבקשה</label>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+</CustomField>

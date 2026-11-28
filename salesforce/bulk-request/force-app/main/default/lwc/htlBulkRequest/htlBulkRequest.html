@@ -1,0 +1,213 @@
+<template>
+    <div class="wrap" dir="rtl">
+        <!-- מי שולח: מוצג מראש, לא רק בהרצת הניסיון -->
+        <div class="sender slds-m-bottom_small">
+            <lightning-icon icon-name="utility:user" size="x-small" class="slds-m-left_x-small"></lightning-icon>
+            <template lwc:if={canSend}>
+                שולח: <b>{fromLabel}</b>
+            </template>
+            <template lwc:else>
+                <span class="slds-text-color_error">שליחת בקשות רוחביות מותרת רק למשתמשים foi@htl.org.il ו-zomer@octopus.org.il. כרגע מחובר: {senderEmail}. אפשר להכין ולהריץ ניסיון, אבל לא לשלוח.</span>
+            </template>
+        </div>
+
+        <!-- 1. בחירת רשויות -->
+        <lightning-card title="1. בחירת רשויות" icon-name="standard:account">
+            <div class="slds-p-horizontal_medium">
+                <div class="slds-grid slds-wrap slds-gutters">
+                    <!-- סינון -->
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12">
+                        <lightning-input type="search" label="חיפוש לפי שם" value={nameQuery} onchange={handleName}
+                            placeholder="לפחות 2 אותיות"></lightning-input>
+                        <!-- רשימת סימון ולא dual-listbox: החיצים של dual-listbox הפוכים בממשק מימין לשמאל -->
+                        <div class="types slds-m-top_small">
+                            <lightning-checkbox-group name="types" label="סוג גוף" options={typeOptions}
+                                value={selectedTypes} onchange={handleTypes}></lightning-checkbox-group>
+                        </div>
+                        <div class="filter-actions slds-m-top_x-small">
+                            <lightning-input type="toggle" label="רק רשויות עם כתובת ממונה" checked={onlyWithEmail}
+                                onchange={handleOnlyWithEmail} message-toggle-active="" message-toggle-inactive=""></lightning-input>
+                            <template lwc:if={selectedTypes.length}>
+                                <lightning-button variant="base" label="נקה סוגים" onclick={clearTypes}></lightning-button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- תוצאות ובחירה -->
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_8-of-12">
+                        <div class="results-bar">
+                            <div>
+                                <div class="slds-text-body_small slds-text-color_weak">{resultSummary}</div>
+                                <div class="selected-count">נבחרו <b>{selectedCount}</b> רשויות</div>
+                            </div>
+                            <div class="bar-actions">
+                                <lightning-button label="בחר את כל התוצאות" icon-name="utility:check" onclick={selectAllResults}
+                                    disabled={noRows}></lightning-button>
+                                <lightning-button variant="base" label="נקה בחירה" onclick={clearSelection}
+                                    disabled={noSelection} class="slds-m-right_small"></lightning-button>
+                            </div>
+                        </div>
+                        <template lwc:if={hasFilter}>
+                            <div class="table">
+                                <template lwc:if={loading}><lightning-spinner alternative-text="טוען" size="small"></lightning-spinner></template>
+                                <lightning-datatable key-field="id" data={rows} columns={columns} selected-rows={selectedOnPage}
+                                    onrowselection={handleRowSelection} max-row-selection="5000"></lightning-datatable>
+                            </div>
+                        </template>
+                        <template lwc:else>
+                            <div class="empty">
+                                <lightning-icon icon-name="utility:filterList" size="small"></lightning-icon>
+                                <p>בחרו סוג גוף או חפשו רשות לפי שם, והרשויות יופיעו כאן.</p>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </lightning-card>
+
+        <!-- 2. הבקשה -->
+        <lightning-card title="2. הבקשה" icon-name="standard:email" class="slds-m-top_medium">
+            <div class="slds-p-horizontal_medium">
+                <div class="slds-grid slds-wrap slds-gutters">
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                        <lightning-combobox label="תבנית" options={templateOptions} value={templateId} onchange={handleTemplate}
+                            field-level-help={templateHelp}></lightning-combobox>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-2">
+                        <lightning-input label="נושא" required value={subject} onchange={handleSubject} max-length="200"
+                            field-level-help={subjectHelp}></lightning-input>
+                        <div class="slds-text-body_small slds-text-color_weak">נושא המייל: {fullSubject}</div>
+                    </div>
+                </div>
+
+                <!-- שדות שהתבנית שנבחרה קוראת -->
+                <template lwc:if={hasTemplateFields}>
+                    <div class="template-fields slds-m-top_medium">
+                        <div class="slds-text-title_caps slds-m-bottom_x-small">פרטים לתבנית</div>
+                        <template lwc:if={needsPeriod}>
+                            <div class="period">
+                                <lightning-radio-group name="periodKind" label="סוג התקופה" type="button" options={periodKindOptions}
+                                    value={periodKind} onchange={handlePeriodKind}></lightning-radio-group>
+                                <template lwc:if={periodIsPreset}>
+                                    <lightning-combobox class="period-year" label="שנה" options={yearOptions} value={periodYear}
+                                        onchange={handlePeriodYear}></lightning-combobox>
+                                    <template lwc:if={periodHasPart}>
+                                        <lightning-radio-group name="periodPart" label={periodPartLabel} type="button"
+                                            options={periodPartOptions} value={periodPart} onchange={handlePeriodPart}></lightning-radio-group>
+                                    </template>
+                                </template>
+                            </div>
+                            <lightning-input class="req period-text slds-m-top_small" label="תקופת הבקשה, כפי שתופיע במכתב" required
+                                value={period} onchange={handlePeriod} max-length="255"
+                                placeholder="רבעון שלישי 2026 (1.7.2026 עד 30.9.2026)"
+                                field-level-help="נכנסת לנוסח התבנית במקום שבו כתוב &quot;לתקופה:&quot;. אפשר לערוך ידנית."></lightning-input>
+                        </template>
+                        <template lwc:if={needsDetail}>
+                            <lightning-input class="req" label="בעלי התפקידים" required value={detail} onchange={handleDetail} max-length="255"
+                                placeholder="המנכ&quot;ל, הסמנכ&quot;לים והיועץ המשפטי"
+                                field-level-help="בעלי התפקידים שאת הסדרי ניגוד העניינים שלהם מבקשים."></lightning-input>
+                        </template>
+                    </div>
+                </template>
+
+                <template lwc:if={showBody}>
+                    <lightning-textarea class="req body slds-m-top_medium" label={bodyLabel} required={bodyRequired} value={body}
+                        onchange={handleBody} field-level-help={bodyHelp}></lightning-textarea>
+                </template>
+
+                <div class="options slds-m-top_medium">
+                    <div>
+                        <lightning-file-upload label="צרופות (לא חובה)" record-id={userId} onuploadfinished={handleUpload} multiple></lightning-file-upload>
+                        <div class="pills">
+                            <template for:each={files} for:item="f">
+                                <lightning-pill key={f.documentId} label={f.name} name={f.documentId} onremove={removeFile}></lightning-pill>
+                            </template>
+                        </div>
+                    </div>
+                    <lightning-input type="checkbox" label={bccLabel} checked={bcc} onchange={handleBcc}></lightning-input>
+                </div>
+            </div>
+            <div slot="footer" class="footer">
+                <span class="slds-text-body_small slds-text-color_weak">הרצת הניסיון לא יוצרת ולא שולחת דבר.</span>
+                <lightning-button variant="brand" label="הרצת ניסיון" icon-name="utility:preview" onclick={runPreview}
+                    disabled={previewDisabled}></lightning-button>
+            </div>
+        </lightning-card>
+
+        <!-- 3. בדיקה ושליחה -->
+        <template lwc:if={preview}>
+            <lightning-card title="3. בדיקה ושליחה" icon-name="standard:preview" class="slds-m-top_medium">
+                <div class="slds-p-horizontal_medium">
+                    <div class="stats">
+                        <div class="stat"><div class="num">{preview.selected}</div><div>רשויות נבחרו</div></div>
+                        <div class="stat ok"><div class="num">{recipientCount}</div><div>יקבלו בקשה (Case ומייל)</div></div>
+                        <div class="stat warn"><div class="num">{missingCount}</div><div>חסרה כתובת ממונה, ידולגו</div></div>
+                        <div class="stat"><div class="num">{preview.emailsLeftToday}</div><div>מיילים שנותרו היום</div></div>
+                    </div>
+                    <template lwc:if={preview.sendAs}><p class="slds-m-top_small">{preview.sendAs}</p></template>
+
+                    <template lwc:if={missingCount}>
+                        <lightning-accordion allow-multiple-sections-open active-section-name="">
+                            <lightning-accordion-section name="missing" label={missingLabel}>
+                                <ul class="slds-list_dotted">
+                                    <template for:each={preview.missing} for:item="m"><li key={m.id}>{m.name} ({m.type})</li></template>
+                                </ul>
+                            </lightning-accordion-section>
+                        </lightning-accordion>
+                    </template>
+                    <lightning-accordion allow-multiple-sections-open active-section-name="">
+                        <lightning-accordion-section name="recipients" label={recipientsLabel}>
+                            <lightning-datatable key-field="id" data={preview.recipients} columns={previewColumns} hide-checkbox-column></lightning-datatable>
+                        </lightning-accordion-section>
+                    </lightning-accordion>
+
+                    <div class="sample slds-m-top_medium">
+                        <div class="sample-head">
+                            <template lwc:if={preview.fromAddress}><div><b>מאת:</b> {preview.fromAddress}</div></template>
+                            <div><b>אל:</b> {preview.sampleTo} ({preview.sampleAuthority})</div>
+                            <div><b>נושא:</b> {preview.subject}</div>
+                        </div>
+                        <lightning-formatted-rich-text value={preview.sampleHtml}></lightning-formatted-rich-text>
+                    </div>
+
+                    <!-- שליחה. כאן ייכנס בהמשך גם תזמון שליחה (חד-פעמי או חוזר) -->
+                    <div class="send slds-m-top_medium">
+                        <div class="send-block">
+                            <div class="slds-text-title_caps">שליחת ניסיון</div>
+                            <p class="slds-text-body_small slds-text-color_weak">מייל אחד, לכתובת שלך, עבור הרשות הראשונה. נפתח Case אחד.</p>
+                            <div class="inline">
+                                <lightning-input class="test-address" type="email" label="כתובת לניסיון" variant="label-hidden"
+                                    value={testAddress} onchange={handleTestAddress} placeholder="name@example.com"></lightning-input>
+                                <lightning-button label="שליחת ניסיון" icon-name="utility:email" onclick={sendTest} disabled={testDisabled}></lightning-button>
+                            </div>
+                        </div>
+                        <div class="send-block main">
+                            <div class="slds-text-title_caps">שליחה לרשויות</div>
+                            <p class="slds-text-body_small slds-text-color_weak">Case ומייל לכל רשות. אי אפשר לבטל אחרי השליחה.</p>
+                            <lightning-button variant="brand" label={sendLabel} icon-name="utility:send" onclick={sendAll}
+                                disabled={sendDisabled}></lightning-button>
+                        </div>
+                        <div class="send-block">
+                            <div class="slds-text-title_caps">תזמון</div>
+                            <p class="slds-text-body_small slds-text-color_weak">שליחה במועד מאוחר יותר, פעם אחת או באופן קבוע (למשל כל רבעון).</p>
+                            <lightning-button label={scheduleLabel} icon-name="utility:clock" onclick={toggleSchedule}
+                                disabled={cannotSend}></lightning-button>
+                        </div>
+                    </div>
+                    <!-- רכיב התזמון (פרויקט bulk-schedule), נפתח מלא בפרטי הבקשה הנוכחית -->
+                    <template lwc:if={showSchedule}>
+                        <div class="schedule slds-m-top_medium">
+                            <c-htl-bulk-schedule draft={scheduleDraft} onsaved={handleScheduled}></c-htl-bulk-schedule>
+                        </div>
+                    </template>
+                </div>
+            </lightning-card>
+        </template>
+
+        <template lwc:if={result}>
+            <div class="slds-notify slds-notify_alert slds-alert_offline slds-m-top_medium" role="status">
+                {result.message}&nbsp;<a href={result.url} target="_blank">{result.name}</a>
+            </div>
+        </template>
+    </div>
+</template>

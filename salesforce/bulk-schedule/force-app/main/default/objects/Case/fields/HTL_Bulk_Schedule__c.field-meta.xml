@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Bulk_Schedule__c</fullName>
+    <label>תזמון</label>
+    <description>התזמון שיצר את הבקשה. בקשה בסטטוס "מתוזמנת" תישלח במועד השליחה המתוזמן.</description>
+    <type>Lookup</type>
+    <referenceTo>HTL_Bulk_Schedule__c</referenceTo>
+    <relationshipLabel>בקשות מתוזמנות</relationshipLabel>
+    <relationshipName>Cases</relationshipName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <required>false</required>
+</CustomField>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Odata_Org__c</fullName>
+    <description>מזהה הארגון של המשתמש באתר מידע לעם (odata.org.il, שם הארגון ב-CKAN), לחיבור דרך ה-API.</description>
+    <inlineHelpText>שם הארגון באתר, כמו בעמודת organization_id ברשימת השולחים המאושרים. למשל hatzlacha</inlineHelpText>
+    <label>ODATA-ORG</label>
+    <length>100</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

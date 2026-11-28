@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>close_reason__c</fullName>
+    <label>סיבת סגירה</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>קבלת החלטה</fullName>
+                <default>true</default>
+                <label>קבלת החלטה</label>
+            </value>
+            <value>
+                <fullName>חוסר סיכוי ריאלי לקבל מענה מהרשות</fullName>
+                <default>false</default>
+                <label>חוסר סיכוי ריאלי לקבל מענה מהרשות</label>
+            </value>
+            <value>
+                <fullName>עתירה</fullName>
+                <default>false</default>
+                <label>עתירה</label>
+            </value>
+            <value>
+                <fullName>תקלה באחריות המבקש</fullName>
+                <default>false</default>
+                <label>תקלה באחריות המבקש</label>
+            </value>
+            <value>
+                <fullName>מייל מערכת - לא רלוונטי</fullName>
+                <default>false</default>
+                <label>מייל מערכת - לא רלוונטי</label>
+            </value>
+            <value>
+                <fullName>סגירה מנהלית - ללא פעילות</fullName>
+                <default>false</default>
+                <label>סגירה מנהלית - ללא פעילות</label>
+            </value>
+            <value>
+                <fullName>קושר לבקשה אחרת</fullName>
+                <default>false</default>
+                <label>קושר לבקשה אחרת</label>
+            </value>
+            <value>
+                <fullName>התקבל המידע</fullName>
+                <default>false</default>
+                <label>התקבל המידע</label>
+            </value>
+            <value>
+                <fullName>תזמון בוטל</fullName>
+                <default>false</default>
+                <label>תזמון בוטל</label>
+            </value>
+            <value>
+                <fullName>ספאם או דיוור</fullName>
+                <default>false</default>
+                <label>ספאם או דיוור</label>
+            </value>
+            <value>
+                <fullName>הודעת חיסיון - לידיעה</fullName>
+                <default>false</default>
+                <label>הודעת חיסיון - לידיעה</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

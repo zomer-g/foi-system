@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: municipal-contracts-request
+expected_outcome: |
+  A complete Hebrew FOI request to the Haifa municipality commissioner: numbered items (contract incl. appendices, revenue data by period), explicit period, searchable digital format, fee commitment (no fixed amount invented as a fact), reply address placeholders, plus how to find the commissioner (data.gov.il dataset 813 / city website).

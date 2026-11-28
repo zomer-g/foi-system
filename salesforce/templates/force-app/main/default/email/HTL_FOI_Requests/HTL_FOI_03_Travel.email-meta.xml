@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>בקשה חצי-שנתית לנסיעות השרים וסגני השרים לחו"ל ולבקשות חריגה מהוראות התכ"ם. שדה 'תקופת הבקשה', למשל: חציון שני של 2026 (1.7.2026 עד 31.12.2026).</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>03 - נסיעות שרים וסגני שרים לחו"ל (חצי-שנתי)</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>בקשת חופש מידע - נסיעות שרים וסגני שרים לחו"ל - {{{Case.HTL_Period__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

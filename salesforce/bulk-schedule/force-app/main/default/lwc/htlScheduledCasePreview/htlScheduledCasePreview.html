@@ -1,0 +1,42 @@
+<template>
+    <div class="wrap" dir="rtl">
+        <lightning-button variant="base" label={buttonLabel} icon-name="utility:preview" onclick={toggle}></lightning-button>
+        <template lwc:if={open}>
+            <div class="panel">
+                <template lwc:if={loading}>
+                    <lightning-spinner alternative-text="טוען" size="small"></lightning-spinner>
+                </template>
+                <template lwc:if={error}>
+                    <div class="slds-text-color_error">{error}</div>
+                </template>
+                <template lwc:if={data}>
+                    <div class="head">
+                        <div><strong>מאת:</strong> {data.fromAddress}</div>
+                        <div><strong>אל:</strong> {data.authority} ({data.toAddress})</div>
+                        <template lwc:if={data.bccHtl}>
+                            <div><strong>עותק מוסתר:</strong> foi@htl.org.il</div>
+                        </template>
+                        <div><strong>נושא:</strong> {data.subject}</div>
+                        <div><strong>קבצים מצורפים:</strong> {filesText}</div>
+                        <template lwc:if={data.templateName}>
+                            <div><strong>תבנית:</strong> {data.templateName}</div>
+                        </template>
+                        <div class="hint">יישלח ב-{sendAtText}<template lwc:if={data.scheduleName}>, לפי התזמון "{data.scheduleName}"</template>. הנוסח והקבצים נלקחים מהבקשה הזו: אפשר לערוך את התיאור ולצרף קבצים עד מועד השליחה.</div>
+                        <template lwc:if={data.note}>
+                            <div class="hint">{data.note}</div>
+                        </template>
+                    </div>
+                    <div class="body">
+                        <lightning-formatted-rich-text value={data.html}></lightning-formatted-rich-text>
+                    </div>
+                    <div class="actions">
+                        <lightning-button label="רענון" icon-name="utility:refresh" onclick={load}></lightning-button>
+                        <template lwc:if={data.canTestSend}>
+                            <lightning-button label={testLabel} icon-name="utility:send" onclick={handleTestSend} class="slds-m-right_x-small"></lightning-button>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>

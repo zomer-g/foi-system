@@ -1,0 +1,34 @@
+.wrap {
+    position: relative;
+}
+.panel {
+    position: relative;
+    margin-top: 0.5rem;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+    background: #fff;
+    padding: 0.75rem;
+    min-height: 3rem;
+}
+.head {
+    border-bottom: 1px solid #dddbda;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.hint {
+    color: #706e6b;
+    font-size: 0.8rem;
+    margin-top: 0.25rem;
+}
+.body {
+    max-height: 32rem;
+    overflow-y: auto;
+    background: #fafaf9;
+    padding: 0.5rem;
+    border-radius: 0.25rem;
+}
+.actions {
+    margin-top: 0.75rem;
+    display: flex;
+    gap: 0.5rem;
+}

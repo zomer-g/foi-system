@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Match_On__c</fullName>
+    <description>באיזה חלק של המייל מחפשים את הביטוי</description>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <label>בודק את</label>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>From</fullName>
+                <default>false</default>
+                <label>כתובת השולח</label>
+            </value>
+            <value>
+                <fullName>Subject</fullName>
+                <default>false</default>
+                <label>נושא</label>
+            </value>
+            <value>
+                <fullName>Body</fullName>
+                <default>false</default>
+                <label>גוף המייל</label>
+            </value>
+            <value>
+                <fullName>Subject_Or_Body</fullName>
+                <default>false</default>
+                <label>נושא או גוף</label>
+            </value>
+            <value>
+                <fullName>Headers</fullName>
+                <default>false</default>
+                <label>כותרות המייל</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Odata_Job__c</fullName>
+    <description>בקשת העלאה חד-פעמית למידע לעם (JSON). נכתבת רק מקוד, ושירות ההעלאה ב-xhostd קורא אותה. אין לתת הרשאת עריכה.</description>
+    <label>בקשת העלאה למידע לעם</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

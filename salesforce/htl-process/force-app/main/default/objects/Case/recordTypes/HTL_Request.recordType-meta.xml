@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Request</fullName>
+    <active>true</active>
+    <businessProcess>HTL_Request_Process</businessProcess>
+    <description>בקשות חופש מידע של הצלחה / אלעד מן</description>
+    <label>בקשת מידע - הצלחה</label>
+    <picklistValues>
+        <picklist>HTL_Email_Type__c</picklist>
+        <values>
+            <fullName>בקשה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>אישור קבלה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>ארכה 7ב</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>ארכה 7ג</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>צד שלישי</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>קבלת התנגדות צד שלישי</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>דחיית התנגדות 13ב</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>הבהרה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>החלטה או מענה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>תזכורת או התראה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>מייל מערכת</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>אחר</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Origin</picklist>
+        <values>
+            <fullName>Inquiries</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Journalist</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Request</fullName>
+            <default>true</default>
+        </values>
+        <values>
+            <fullName>Research</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Tolaat</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>עתירה</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Priority</picklist>
+        <values>
+            <fullName>Critical</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>High</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Low</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Medium</fullName>
+            <default>true</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Reason</picklist>
+        <values>
+            <fullName>Complex functionality</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Existing problem</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Instructions not clear</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>New problem</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>User didn%27t attend training</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Type</picklist>
+        <values>
+            <fullName>Feature Request</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Problem</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Question</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>close_reason__c</picklist>
+        <values>
+            <fullName>חוסר סיכוי ריאלי לקבל מענה מהרשות</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>עתירה</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>קבלת החלטה</fullName>
+            <default>true</default>
+        </values>
+        <values>
+            <fullName>תקלה באחריות המבקש</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>מייל מערכת - לא רלוונטי</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>סגירה מנהלית - ללא פעילות</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>קושר לבקשה אחרת</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>התקבל המידע</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>תזמון בוטל</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+</RecordType>

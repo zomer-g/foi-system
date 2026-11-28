@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BusinessProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requestlayout</fullName>
+    <isActive>true</isActive>
+    <values>
+        <fullName>Merged</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>אושר</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>ארכה</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>הוגש</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>טיוטה</fullName>
+        <default>true</default>
+    </values>
+    <values>
+        <fullName>מיצוי</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>מתוזמנת</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>סגור</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>קושר לבקשה</fullName>
+        <default>false</default>
+    </values>
+</BusinessProcess>

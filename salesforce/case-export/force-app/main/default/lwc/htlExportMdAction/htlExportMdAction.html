@@ -1,0 +1,23 @@
+<template>
+    <lightning-quick-action-panel header="ייצוא כל ההתכתבות בבקשה לקובץ">
+        <div dir="rtl" class="host">
+            <template lwc:if={loading}><lightning-spinner alternative-text="טוען"></lightning-spinner></template>
+            <template lwc:if={error}><p class="slds-text-color_error">{error}</p></template>
+            <template lwc:if={info}>
+                <p class="slds-m-bottom_small">
+                    בקשה <b>{info.caseNumber}</b>: {info.subject}<br/>
+                    {info.messageCount} הודעות דוא&quot;ל (כולל {info.childCount} פניות מקושרות).
+                </p>
+                <template lwc:if={info.isChild}>
+                    <p class="slds-m-bottom_small slds-text-color_weak">זו פנייה מקושרת. הקובץ יופק מהבקשה המקורית.</p>
+                </template>
+                <p>קובץ Markdown (UTF-8) עם כל ההודעות הנכנסות והיוצאות לפי סדר כרונולוגי.</p>
+            </template>
+        </div>
+        <div slot="footer">
+            <lightning-button label="סגירה" onclick={close} class="slds-m-left_x-small"></lightning-button>
+            <lightning-button label="שמירה כקובץ בבקשה" onclick={save} disabled={notReady} class="slds-m-left_x-small"></lightning-button>
+            <lightning-button variant="brand" label="הורדת הקובץ" onclick={download} disabled={notReady}></lightning-button>
+        </div>
+    </lightning-quick-action-panel>
+</template>

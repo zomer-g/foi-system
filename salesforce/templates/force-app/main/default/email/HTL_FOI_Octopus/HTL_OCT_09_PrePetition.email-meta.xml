@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>התראה אחרונה לפני עתירת אי-מענה, בשם גיא זומר. מצטטת את סעיפים 7(ב), 7(ג) ו-7(ד), את הארכות ואת המועד האחרון שב-Case, ונותנת 7 ימים.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>09 - התראה לפני עתירה (התמנון)</name>
+    <relatedEntityType>Case</relatedEntityType>
+    <style>none</style>
+    <subject>התראה לפני הגשת עתירה - בקשת חופש מידע - {{{Case.Subject_R__c}}}</subject>
+    <type>custom</type>
+    <uiType>SFX</uiType>
+</EmailTemplate>

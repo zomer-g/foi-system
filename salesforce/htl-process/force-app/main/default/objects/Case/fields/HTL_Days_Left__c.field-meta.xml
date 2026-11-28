@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Days_Left__c</fullName>
+    <description></description>
+    <formula>HTL_Legal_Deadline__c - TODAY()</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <precision>18</precision>
+    <scale>0</scale>
+    <label>ימים למועד</label>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+</CustomField>

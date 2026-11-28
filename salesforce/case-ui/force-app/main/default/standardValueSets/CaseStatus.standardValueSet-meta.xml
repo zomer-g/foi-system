@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StandardValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sorted>false</sorted>
+    <standardValue>
+        <fullName>טיוטה</fullName>
+        <default>false</default>
+        <label>טיוטה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>מתוזמנת</fullName>
+        <default>false</default>
+        <label>מתוזמנת</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>New</fullName>
+        <default>true</default>
+        <label>הוגש</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>Open</fullName>
+        <default>false</default>
+        <label>אושר</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>Pending</fullName>
+        <default>false</default>
+        <label>ארכה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>Escalated</fullName>
+        <default>false</default>
+        <label>מיצוי</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>Closed</fullName>
+        <default>false</default>
+        <label>סגור</label>
+        <closed>true</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>Merged</fullName>
+        <default>false</default>
+        <label>Merged</label>
+        <closed>true</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>נשלחה</fullName>
+        <default>false</default>
+        <label>נשלחה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>התקבל אישור קבלה</fullName>
+        <default>false</default>
+        <label>התקבל אישור קבלה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>ארכה 7ב</fullName>
+        <default>false</default>
+        <label>ארכה 7ב</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>ארכה 7ג</fullName>
+        <default>false</default>
+        <label>ארכה 7ג</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>צד שלישי - סעיף 13</fullName>
+        <default>false</default>
+        <label>צד שלישי - סעיף 13</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>הוחלט - ממתין למסירה</fullName>
+        <default>false</default>
+        <label>הוחלט - ממתין למסירה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>התקבל מידע חלקי</fullName>
+        <default>false</default>
+        <label>התקבל מידע חלקי</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>נדחתה</fullName>
+        <default>false</default>
+        <label>נדחתה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>התראה לפני עתירה</fullName>
+        <default>false</default>
+        <label>התראה לפני עתירה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>עתירה</fullName>
+        <default>false</default>
+        <label>עתירה</label>
+        <closed>false</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>התקבל מידע מלא</fullName>
+        <default>false</default>
+        <label>התקבל מידע מלא</label>
+        <closed>true</closed>
+    </standardValue>
+    <standardValue>
+        <fullName>קושר לבקשה</fullName>
+        <default>false</default>
+        <label>קושר לבקשה</label>
+        <closed>true</closed>
+    </standardValue>
+</StandardValueSet>

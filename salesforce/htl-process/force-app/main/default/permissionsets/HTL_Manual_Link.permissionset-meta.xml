@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>HtlManualLink</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>הפעולה "שיוך לבקשה": שיוך ידני של מענה לבקשת מידע</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.HTL_Email_Type__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.HTL_Link_Method__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.Authority_Ref__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Case.Receipt_d__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>HTL - שיוך מענה לבקשה</label>
+</PermissionSet>
