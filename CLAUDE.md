@@ -8,7 +8,7 @@ templates, deadlines. Salesforce stays the system of record, the email engine (E
 - One repository for the whole HTL FOI system (since 28.11.2026): this app, the HTL bridge API (`src/bridge`, was xhostd app
   `htl-bridge`), the commissioners sync (`src/sync`, was `foi-commissioners-sync`), every Salesforce project (`salesforce/*`), the
   Claude skills (`tools/claude-skills`) and the docs (`docs/`).
-- Repos (branch `master`, push to both): GitHub __GITHUB_REPO__ (remote `origin`, **public**) and xhostd
+- Repos (branch `master`, push to both): GitHub https://github.com/zomer-g/foi-system (remote `origin`, **public**) and xhostd
   `git@git.xhostd.com:zomerg/foi.git` (remote `xhostd`, what deploys read). A push does NOT deploy (`follows_branch=false`).
   The history before 28.11.2026 is in the private GitHub repo zomer-g/FOI-zomerg (archive).
 - **The repository is public.** No secrets, no real htl3 data (cases, mail, screenshots, exports, backups), and no
