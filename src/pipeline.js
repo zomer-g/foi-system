@@ -11,7 +11,7 @@
 //   6 legal             test by test: the test, the cases that show it, the application to this case
 //   7 balanceArgument   ss. 10-11: the user's fixed block when the decision ignored them, else an answer to what it said
 
-import { ask } from './llm.js';
+import { ask, redact } from './llm.js';
 import { balanceIn } from './decisions.js';
 import { priced, addUsage, total } from './cost.js';
 
@@ -189,12 +189,13 @@ export async function run(ctx, kind, job, deps) {
     console.log(`[pipeline] ${ctx.case.CaseNumber} ${key} started`);
     // every call's tokens add up on the stage, priced with deps.prices (cost.js) for the build log
     const env = { ask: ai ? async (o) => { const r = await ai(o); s.model = r.model; s.usage = addUsage(s.usage, r.usage); s.cost = priced(s.usage, s.model, deps.prices); return r; } : null, guidance: deps.guidance, revision: deps.revision };
+    // the build log keeps each prompt as the provider got it: llm.ask replaces emails and phone numbers before sending
     try {
       const out = await fn(env);
-      Object.assign(s, { status: 'done', ms: Date.now() - t, via: s.model ? 'AI' : 'אוטומציה', prompt: env.prompt || null, output: out });
+      Object.assign(s, { status: 'done', ms: Date.now() - t, via: s.model ? 'AI' : 'אוטומציה', prompt: env.prompt ? redact(env.prompt) : null, output: out });
       return out;
     } catch (e) {
-      Object.assign(s, { status: 'failed', ms: Date.now() - t, error: e.message, prompt: env.prompt || null });
+      Object.assign(s, { status: 'failed', ms: Date.now() - t, error: e.message, prompt: env.prompt ? redact(env.prompt) : null });
       console.error(`[pipeline] ${key} failed:`, e.message);
       return null;
     }
