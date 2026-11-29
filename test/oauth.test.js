@@ -5,6 +5,7 @@ process.env.SESSION_KEY ||= 'test-session-key-0123456789abcdef0123456789';
 const { migrate, pool } = await import('../src/db.js');
 const oauth = await import('../src/oauth.js');
 const mcp = await import('../src/mcp.js');
+const approvals = await import('../src/approvals.js');
 const { challenge, random, sha256 } = await import('../src/crypto.js');
 await migrate();
 
@@ -49,6 +50,23 @@ test('MCP client: register, authorize with PKCE, exchange the code once, rotate 
   assert.equal(gone.length, 1);
 });
 
+test('OAuth: redirects only to Claude, localhost, or hosts an admin added', async () => {
+  for (const u of ['https://evil.example/cb', 'https://claude.ai.evil.example/cb', 'https://evilclaude.ai/cb', 'http://claude.ai/cb', 'https://u:p@claude.ai/cb']) {
+    await assert.rejects(oauth.register({ redirect_uris: [u] }), oauth.OAuthError, u);
+  }
+  await oauth.register({ redirect_uris: ['https://claude.com/api/mcp/auth_callback', 'http://localhost:6274/oauth/callback', 'http://127.0.0.1:33418/callback'] });
+  process.env.OAUTH_REDIRECT_HOSTS = 'chatgpt.com';
+  try {
+    await oauth.register({ redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'] });
+  } finally {
+    delete process.env.OAUTH_REDIRECT_HOSTS;
+  }
+  // a client registered before the list (any https host) can no longer complete an authorize
+  const clientId = `mcp_${random(18)}`;
+  await pool.query('INSERT INTO oauth_clients(client_id, name, redirect_uris) VALUES($1,$2,$3)', [clientId, 'Claude', JSON.stringify(['https://evil.example/cb'])]);
+  await assert.rejects(oauth.checkAuthorize({ client_id: clientId, redirect_uri: 'https://evil.example/cb', response_type: 'code', code_challenge: challenge(random(48)), code_challenge_method: 'S256' }), oauth.OAuthError);
+});
+
 test('API token page shows the token once and stores only its hash', async () => {
   const out = await oauth.finish({ kind: 'api' }, user, null);
   const token = /value="(foi_[^"]+)"/.exec(out.html)[1];
@@ -59,7 +77,7 @@ test('API token page shows the token once and stores only its hash', async () =>
 
 test('MCP: initialize, tools/list, notifications, unknown tools, and the confirm gate on sending', async () => {
   const calls = [];
-  const ctx = { s: { sf_user_id: user.id, username: user.username }, sf: { session: { sf_user_id: user.id }, apex: async (b) => { calls.push(b); return { ok: true }; } } };
+  const ctx = { s: { sf_user_id: user.id, username: user.username }, sf: { session: { sf_user_id: user.id }, apex: async (b) => { calls.push(b); return { ok: true }; } }, origin: 'https://app.test' };
   const init = await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, ctx);
   assert.equal(init.result.protocolVersion, '2025-03-26');
   assert.equal(await mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, ctx), null);
@@ -75,12 +93,42 @@ test('MCP: initialize, tools/list, notifications, unknown tools, and the confirm
   const sent = await mcp.handle({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'send_email',
     arguments: { case_id: '500000000000001AAA', to: ['a@b.gov.il'], subject: 's', html: 'h', confirmed: true } } }, ctx);
   assert.equal(sent.result.isError, undefined);
+  // confirmed: true only records the request: nothing is sent until the user approves it in the app
+  assert.equal(calls.length, 0);
+  const pending = sent.result.structuredContent;
+  assert.equal(pending.status, 'awaiting_approval');
+  assert.equal(pending.approve_url, `https://app.test/#/approve/${pending.approval_id}`);
+  const other = { sf_user_id: '005000000000002AAA', username: 'other@example.org' };
+  await assert.rejects(approvals.decide(other, ctx.sf, pending.approval_id, true), approvals.ApprovalError);
+  const shown = await approvals.get(user.id, pending.approval_id);
+  assert.equal(shown.status, 'pending');
+  assert.ok(shown.summary.fields.some(([k, v]) => k === 'אל' && v === 'a@b.gov.il'));
+  const done = await approvals.decide(ctx.s, ctx.sf, pending.approval_id, true);
+  assert.equal(done.status, 'done');
+  assert.equal(calls.length, 1);
   assert.equal(calls[0].action, 'send');
+  assert.deepEqual(calls[0].to, ['a@b.gov.il']);
+  // runs once: a second click (or another device) is refused
+  await assert.rejects(approvals.decide(ctx.s, ctx.sf, pending.approval_id, true), approvals.ApprovalError);
+  assert.equal(calls.length, 1);
+  const status = await mcp.handle({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'approval_status', arguments: { approval_id: pending.approval_id } } }, ctx);
+  assert.equal(status.result.structuredContent.status, 'done');
+  // rejected and expired requests never run
+  const again = await mcp.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'send_email',
+    arguments: { case_id: '500000000000001AAA', to: ['a@b.gov.il'], subject: 's', html: 'h', confirmed: true } } }, ctx);
+  assert.equal((await approvals.decide(ctx.s, ctx.sf, again.result.structuredContent.approval_id, false)).status, 'rejected');
+  const late = await mcp.handle({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'send_email',
+    arguments: { case_id: '500000000000001AAA', to: ['a@b.gov.il'], subject: 's', html: 'h', confirmed: true } } }, ctx);
+  const lateId = late.result.structuredContent.approval_id;
+  await pool.query("UPDATE mcp_approvals SET created_at = now() - interval '31 minutes' WHERE id=$1", [lateId]);
+  assert.equal((await approvals.get(user.id, lateId)).status, 'expired');
+  await assert.rejects(approvals.decide(ctx.s, ctx.sf, lateId, true), approvals.ApprovalError);
+  assert.equal(calls.length, 1);
 });
 
 test('MCP: a general outreach needs confirmed: true and reaches HtlOutreach as its request', async () => {
   const calls = [];
-  const ctx = { s: { sf_user_id: user.id, username: user.username }, sf: { session: { sf_user_id: user.id }, apex: async (b) => { calls.push(b); return { bulkId: 'a0X000000000001AAA' }; } } };
+  const ctx = { s: { sf_user_id: user.id, username: user.username }, sf: { session: { sf_user_id: user.id }, apex: async (b) => { calls.push(b); return { bulkId: 'a0X000000000001AAA' }; } }, origin: 'https://app.test' };
   const args = { account_ids: ['001000000000001AAA', '001000000000002AAA'], subject: 'בקשה לפגישה', body: 'שלום {רשות}', recipient_role: 'פניות ציבור' };
   const blocked = await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outreach_send', arguments: { ...args, confirmed: false } } }, ctx);
   assert.equal(blocked.result.isError, true);
@@ -90,6 +138,8 @@ test('MCP: a general outreach needs confirmed: true and reaches HtlOutreach as i
   assert.equal(calls[0].action, 'outreachPreview');
   const sent = await mcp.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'outreach_send', arguments: { ...args, test_address: 'me@example.org', confirmed: true } } }, ctx);
   assert.equal(sent.result.isError, undefined);
+  assert.equal(calls.length, 1);
+  await approvals.decide(ctx.s, ctx.sf, sent.result.structuredContent.approval_id, true);
   assert.equal(calls[1].action, 'outreachSend');
   assert.deepEqual(calls[1].req, { accountIds: args.account_ids, subject: 'בקשה לפגישה', body: 'שלום {רשות}', recipientRole: 'פניות ציבור',
     bcc: false, contentDocumentIds: [], testAddress: 'me@example.org' });

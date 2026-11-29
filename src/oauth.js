@@ -42,11 +42,20 @@ export function metadata(base) {
   };
 }
 
+// Where a client may send the user back with a code. Registration is open (RFC 7591), so without a list anyone could
+// register "Claude" with their own server as the redirect and phish a full token with one click on the consent page.
+// Allowed: Claude (claude.ai, claude.com and their subdomains), local programs (Claude Code, MCP Inspector) on
+// localhost, and the hosts an admin adds in OAUTH_REDIRECT_HOSTS (plain env, comma-separated, e.g. "chatgpt.com").
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
+const allowedHosts = () => ['claude.ai', 'claude.com',
+  ...String(process.env.OAUTH_REDIRECT_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)];
 const okRedirect = (u) => {
   try {
     const x = new URL(u);
-    if (x.hash) return false;
-    return x.protocol === 'https:' || (x.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname));
+    if (x.hash || x.username || x.password) return false;
+    if (LOCAL.includes(x.hostname)) return x.protocol === 'http:' || x.protocol === 'https:';
+    if (x.protocol !== 'https:') return false;
+    return allowedHosts().some((h) => x.hostname === h || x.hostname.endsWith(`.${h}`));
   } catch {
     return false;
   }
@@ -63,7 +72,7 @@ export class OAuthError extends Error {
 export async function register(body) {
   const uris = Array.isArray(body?.redirect_uris) ? body.redirect_uris : [];
   if (!uris.length || uris.length > 10 || !uris.every((u) => typeof u === 'string' && u.length < 500 && okRedirect(u))) {
-    throw new OAuthError('invalid_redirect_uri', 'redirect_uris must be https (or http://localhost)');
+    throw new OAuthError('invalid_redirect_uri', 'redirect_uris must be on an allowed host (claude.ai, claude.com, localhost, or OAUTH_REDIRECT_HOSTS)');
   }
   const name = String(body.client_name || 'MCP client').replace(/[\u0000-\u001f]/g, '').slice(0, 100);
   const clientId = `mcp_${random(18)}`;
@@ -80,6 +89,8 @@ export async function checkAuthorize(p) {
   if (!client) throw new OAuthError('invalid_client', 'unknown client_id');
   const uris = typeof client.redirect_uris === 'string' ? JSON.parse(client.redirect_uris) : client.redirect_uris;
   if (!uris.includes(p.redirect_uri)) throw new OAuthError('invalid_request', 'redirect_uri is not registered for this client');
+  // clients registered before the host list existed are held to it as well
+  if (!okRedirect(p.redirect_uri)) throw new OAuthError('invalid_request', 'redirect_uri is not on an allowed host');
   if (p.response_type !== 'code') throw new OAuthError('unsupported_response_type', 'response_type must be code');
   if (!/^[A-Za-z0-9_-]{43,128}$/.test(p.code_challenge || '') || p.code_challenge_method !== 'S256') {
     throw new OAuthError('invalid_request', 'PKCE with S256 is required');
@@ -92,9 +103,12 @@ export function consentPage(a) {
   const hidden = ['client_id', 'redirect_uri', 'state'].map((k) => `<input type="hidden" name="${k}" value="${esc(a[k])}">`).join('')
     + `<input type="hidden" name="response_type" value="code"><input type="hidden" name="code_challenge" value="${esc(a.challenge)}">`
     + '<input type="hidden" name="code_challenge_method" value="S256">';
+  const local = LOCAL.includes(new URL(a.redirect_uri).hostname);
   return page('אישור גישה', `<h1>אישור גישה ל-FOI</h1>
-    <p><b>${esc(a.name)}</b> <span class="muted">(${esc(host)})</span> מבקש לפעול בשמך: לקרוא תיקים, מיילים ומשימות, ולבצע פעולות
+    <p>תוכנה שקוראת לעצמה <b>${esc(a.name)}</b> מבקשת לפעול בשמך: לקרוא תיקים, מיילים ומשימות, ולבצע פעולות
     כמו עדכון תיק או שליחת מייל, בדיוק בהרשאות שיש לך ב-Salesforce.</p>
+    <p>הגישה תימסר אל: <b class="ltr" dir="ltr">${esc(host)}</b>${local ? ' (תוכנה שרצה על המחשב הזה)' : ''}</p>
+    <p class="muted">השם נקבע על ידי התוכנה עצמה. יש לאשר רק אם ביקשת עכשיו לחבר אותה, ורק אם הכתובת למעלה מוכרת לך.</p>
     <p class="muted">בשלב הבא תתבקשו להתחבר ל-Salesforce. אפשר לבטל את הגישה בכל עת במסך "API ו-MCP" באפליקציה.</p>
     <form method="POST" action="/oauth/authorize">${hidden}
       <button name="decision" value="allow">אישור והתחברות ל-Salesforce</button>

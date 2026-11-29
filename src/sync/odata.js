@@ -42,6 +42,7 @@ async function ckan(action, { json, form } = {}) {
   const key = process.env.ODATA_API_KEY;
   if (!key) throw new UploadError(500, 'ODATA_API_KEY is not set');
   const res = await fetch(`${ODATA_URL}/api/3/action/${action}`, {
+    signal: AbortSignal.timeout(180_000),
     method: 'POST',
     headers: { Authorization: key, 'User-Agent': UA, ...(json ? { 'Content-Type': 'application/json' } : {}) },
     body: json ? JSON.stringify(json) : form,
@@ -83,6 +84,7 @@ async function download(sf, versionId) {
   if (!v) throw new UploadError(404, `הקובץ ${versionId} לא נמצא`);
   if (!sf.token) await sf.login();
   const res = await fetch(`${sf.instance}/services/data/v${VERSION}/sobjects/ContentVersion/${versionId}/VersionData`, {
+    signal: AbortSignal.timeout(180_000),
     headers: { Authorization: `Bearer ${sf.token}` },
   });
   if (!res.ok) throw new UploadError(502, `הורדת ${v.Title} מסיילספורס נכשלה (${res.status})`);

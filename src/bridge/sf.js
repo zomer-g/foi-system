@@ -22,6 +22,7 @@ export class SalesforceClient {
   async login() {
     if (!this.configured()) throw new Error('SF_RO_CLIENT_ID / SF_RO_CLIENT_SECRET are not set');
     const res = await fetch(`${LOGIN}/services/oauth2/token`, {
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: this.clientId, client_secret: this.clientSecret }),
@@ -36,6 +37,7 @@ export class SalesforceClient {
   async request(path, retried = false) {
     if (!this.token || Date.now() - this.since > SESSION_MS) await this.login();
     const res = await fetch(path.startsWith('http') ? path : `${this.instance}${path}`, {
+      signal: AbortSignal.timeout(90_000),
       headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' },
     });
     if (res.status === 401 && !retried) {

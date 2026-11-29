@@ -436,23 +436,49 @@ export async function draft(sf, data, caseId, opts = {}, deps = {}, job = {}) {
 // ---------- runs: every build kept for review ----------
 
 // opts: what it was built with (kind, sections, courtKey, accountId, use, notes), so it can be revised later
-export async function saveRun(userId, out, opts = null) {
-  const id = randomUUID();
-  await pool.query(`INSERT INTO petition_runs(id, sf_user_id, case_id, case_number, kind, model, stages, text, warnings, doc, opts)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [id, userId, out.caseId, out.caseNumber, out.kind, out.model || null,
-    JSON.stringify(out.stages || []), docText(out.doc), JSON.stringify(out.warnings || []), JSON.stringify(out.doc),
-    JSON.stringify(opts ? { ...opts, revise: undefined, kind: out.kind, sections: out.sections, courtKey: out.court?.key || opts.courtKey || null } : null)]);
+const optsJson = (out, opts) => JSON.stringify(opts ? { ...opts, revise: undefined, kind: out.kind, sections: out.sections, courtKey: out.court?.key || opts.courtKey || null } : null);
+export async function saveRun(userId, out, opts = null, id = randomUUID()) {
+  // the row usually exists already (status 'building', written when the build started): fill it in
+  await pool.query(`INSERT INTO petition_runs(id, sf_user_id, case_id, case_number, kind, model, stages, text, warnings, doc, opts, status)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'draft')
+    ON CONFLICT (id) DO UPDATE SET case_number=$4, kind=$5, model=$6, stages=$7, text=$8, warnings=$9, doc=$10, opts=$11, status='draft', updated_at=now()`,
+  [id, userId, out.caseId, out.caseNumber, out.kind, out.model || null,
+    JSON.stringify(out.stages || []), docText(out.doc), JSON.stringify(out.warnings || []), JSON.stringify(out.doc), optsJson(out, opts)]);
   return id;
 }
 
+// A build in progress is written to its run row from the start and after every stage, so a restart (a deploy) mid-build
+// keeps the stages already done and paid for; on the next start such a row becomes 'interrupted' (db.migrate).
+async function startRow(id, userId, caseId, opts) {
+  await pool.query(`INSERT INTO petition_runs(id, sf_user_id, case_id, kind, stages, text, opts, status) VALUES($1,$2,$3,$4,'[]','',$5,'building')`,
+    [id, userId, caseId, opts?.kind || null, JSON.stringify(opts ? { ...opts, revise: undefined } : null)]);
+}
+async function flushRow(id, job, status = null) {
+  await pool.query('UPDATE petition_runs SET stages=$2, status=COALESCE($3, status), updated_at=now() WHERE id=$1 AND status=$4',
+    [id, JSON.stringify(job.stages || []), status, 'building']);
+}
+
 // A build: it runs as a job (minutes) and is saved as a run when done. Shared by the app and MCP.
-export function launch(s, sf, data, caseId, opts, { onDone } = {}) {
+// One build at a time per user: a double click or a looping client would otherwise pay for the same build twice.
+export async function launch(s, sf, data, caseId, opts, { onDone } = {}) {
+  if (busy(s.sf_user_id)) throw new data.BadRequest('כבר נבנית עתירה. יש להמתין לסיומה (כמה דקות) ולנסות שוב.');
+  const runId = randomUUID();
+  const saved = await startRow(runId, s.sf_user_id, caseId, opts).then(() => true, (e) => { console.error('[petition] start run:', e.message); return false; });
   return start(s.sf_user_id, async (job) => {
-    const out = await draft(sf, data, caseId, opts, {}, job);
-    // kept for review and editing (MCP petition_run); a failure to save does not lose the draft
-    out.runId = await saveRun(s.sf_user_id, out, opts).catch((e) => { console.error('[petition] save run:', e.message); return null; });
-    onDone?.(out);
-    return out;
+    job.runId = saved ? runId : null;
+    const tick = saved ? setInterval(() => flushRow(runId, job).catch((e) => console.error('[petition] flush run:', e.message)), 10_000) : null;
+    try {
+      const out = await draft(sf, data, caseId, opts, {}, job);
+      // kept for review and editing (MCP petition_run); a failure to save does not lose the draft
+      out.runId = await saveRun(s.sf_user_id, out, opts, runId).catch((e) => { console.error('[petition] save run:', e.message); return null; });
+      onDone?.(out);
+      return out;
+    } catch (e) {
+      if (saved) await flushRow(runId, job, 'failed').catch(() => {});
+      throw e;
+    } finally {
+      if (tick) clearInterval(tick);
+    }
   });
 }
 
@@ -463,7 +489,7 @@ export async function revise(s, sf, data, runId, comments, { all = false } = {})
   const stages = JSON.parse(r.stages);
   const previous = Object.fromEntries(stages.filter((x) => x.status === 'done' && x.output).map((x) => [x.key, x.output]));
   const relevance = stages.find((x) => x.key === 'relevance')?.output?.picks?.map((p) => p.id) || [];
-  return launch(s, sf, data, r.case_id, { ...opts, use: opts.use?.length ? opts.use : relevance, revise: { previous, comments: String(comments).slice(0, 8000) } });
+  return await launch(s, sf, data, r.case_id, { ...opts, use: opts.use?.length ? opts.use : relevance, revise: { previous, comments: String(comments).slice(0, 8000) } });
 }
 
 // a run to read or change: the owner's, or any for an admin
@@ -476,7 +502,11 @@ async function row(userId, id, all) {
 }
 const docOf = (r) => {
   const doc = JSON.parse(r.doc || 'null');
-  if (!doc) throw new BadRun('לריצה זו לא נשמר מסמך (נבנתה לפני שנשמרו מסמכים): יש לבנות את העתירה מחדש');
+  if (!doc) {
+    if (r.status === 'building') throw new BadRun('העתירה עדיין נבנית');
+    if (r.status === 'interrupted' || r.status === 'failed') throw new BadRun('הבנייה לא הסתיימה, ולכן אין מסמך. אפשר לבנות מחדש או לתקן לפי הערות (השלבים שהושלמו נשמרו)');
+    throw new BadRun('לריצה זו לא נשמר מסמך (נבנתה לפני שנשמרו מסמכים): יש לבנות את העתירה מחדש');
+  }
   return doc;
 };
 export class BadRun extends Error {}
@@ -610,12 +640,16 @@ export function start(userId, fn) {
     .finally(() => setTimeout(() => jobs.delete(id), 3600_000).unref());
   return id;
 }
+function busy(userId) {
+  for (const j of jobs.values()) if (j.userId === userId && j.status === 'running') return true;
+  return false;
+}
 export function job(userId, id) {
   const j = jobs.get(id);
   if (!j || j.userId !== userId) return null;
   // while it runs, the stages without their prompts and outputs (those come with the finished draft)
   const stages = (j.stages || []).map(({ prompt: _p, output: _o, ...x }) => x);
-  return { status: j.status, seconds: Math.round((Date.now() - j.startedAt) / 1000), stages, draft: j.result, error: j.error };
+  return { status: j.status, seconds: Math.round((Date.now() - j.startedAt) / 1000), stages, draft: j.result, error: j.error, runId: j.runId || null };
 }
 
 // Resolve ids to the guide's text, check every prose field for citations the guide did not return.

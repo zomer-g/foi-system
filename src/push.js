@@ -65,7 +65,7 @@ export async function sendTo(userId, payload) {
   let failed = 0;
   await Promise.all(rows.map(async (r) => {
     try {
-      await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, JSON.stringify(payload), { TTL: 6 * 3600 });
+      await webpush.sendNotification({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, JSON.stringify(payload), { TTL: 6 * 3600, timeout: 15_000 });
       sent += 1;
       pool.query('UPDATE push_subs SET last_ok_at=now() WHERE endpoint=$1', [r.endpoint]).catch(() => {});
     } catch (e) {
@@ -177,6 +177,7 @@ export async function checkUser(userId) {
   }
 }
 
+const USER_CAP_MS = 2 * 60_000;
 let running = false;
 async function checkAll() {
   if (running || !enabled()) return;
@@ -184,7 +185,10 @@ async function checkAll() {
   try {
     const { rows } = await pool.query('SELECT DISTINCT sf_user_id FROM push_subs');
     for (const { sf_user_id: userId } of rows) {
-      await checkUser(userId).catch((e) => {
+      // one stuck user must not hold the loop (and its `running` flag) for everyone else
+      let timer;
+      const cap = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('check timed out')), USER_CAP_MS); });
+      await Promise.race([checkUser(userId), cap]).finally(() => clearTimeout(timer)).catch((e) => {
         const expired = e instanceof SalesforceError && (e.status === 401 || e.code === 'invalid_grant' || e.code === 'session_expired');
         console.error('[push] check', userId, expired ? 'session expired' : e.message);
       });
@@ -196,6 +200,7 @@ async function checkAll() {
 
 export function start() {
   if (!enabled()) return console.log('[push] VAPID_PRIVATE_KEY is not set: push is off');
-  setInterval(checkAll, CHECK_MS).unref();
-  setTimeout(checkAll, 20_000).unref();
+  const run = () => checkAll().catch((e) => console.error('[push] check all', e.message));
+  setInterval(run, CHECK_MS).unref();
+  setTimeout(run, 20_000).unref();
 }

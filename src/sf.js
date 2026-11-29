@@ -35,6 +35,7 @@ export function rememberAccess(idHash, token) {
 
 export async function tokenRequest(params) {
   const res = await fetch(`${LOGIN}/services/oauth2/token`, {
+    signal: AbortSignal.timeout(30_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({ client_id: CLIENT_ID(), ...(CLIENT_SECRET() ? { client_secret: CLIENT_SECRET() } : {}), ...params }),
@@ -46,6 +47,7 @@ export async function tokenRequest(params) {
 
 export async function revoke(refreshToken) {
   await fetch(`${LOGIN}/services/oauth2/revoke`, {
+    signal: AbortSignal.timeout(30_000),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ token: refreshToken }),
@@ -85,6 +87,7 @@ export class Sf {
     const token = await accessToken(this.session, retried);
     const url = path.startsWith('http') ? path : `${this.base}${path.startsWith('/services/') ? '' : `/services/data/v${VERSION}`}${path}`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(raw ? 180_000 : 90_000), // a hung Salesforce call would otherwise wait forever
       method,
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,

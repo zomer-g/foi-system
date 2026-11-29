@@ -19,6 +19,7 @@ import * as push from './push.js';
 import { act, snoozed } from './actions.js';
 import * as oauth from './oauth.js';
 import * as mcp from './mcp.js';
+import * as approvals from './approvals.js';
 import * as petition from './petition.js';
 import * as ai from './ai.js';
 import * as settings from './settings.js';
@@ -458,7 +459,7 @@ async function api(req, res, p, url) {
         audit(s, 'guidanceAdd', m[1], true, null);
       }
       const caseId = m[1];
-      const id = petition.launch(s, sf, data, caseId, opts, {
+      const id = await petition.launch(s, sf, data, caseId, opts, {
         onDone: (out) => audit(s, 'petitionDraft', caseId, true, { kind: out.kind, court: out.court.key, sections: out.sections, generated: out.generated }),
       });
       return json(res, 202, { job: id });
@@ -503,7 +504,7 @@ async function api(req, res, p, url) {
     }
     if (req.method === 'GET' && (m = /^\/api\/petition\/([\w-]+)$/.exec(p))) {
       const j = petition.job(s.sf_user_id, m[1]);
-      return j ? json(res, 200, j) : json(res, 404, { error: 'not found' });
+      return j ? json(res, 200, j) : json(res, 404, { error: 'הבנייה לא נמצאה: ייתכן שהשרת הופעל מחדש באמצע. השלבים שהושלמו נשמרו ברשימת הריצות.' });
     }
     if (req.method === 'GET' && (m = /^\/api\/email\/(\w+)$/.exec(p))) return json(res, 200, await data.email(sf, m[1]));
     if (req.method === 'GET' && (m = /^\/api\/file\/(cv|att)\/(\w+)$/.exec(p))) {
@@ -536,8 +537,19 @@ async function api(req, res, p, url) {
       audit(s, 'upload', null, true, { name, size: out.size, library: true });
       return json(res, 200, out);
     }
+    // MCP actions waiting for the user's approval (approvals.js): read with any session, decided only in the browser
+    if ((m = /^\/api\/approvals\/([\w-]+)$/.exec(p))) {
+      if (req.method === 'GET') return json(res, 200, await approvals.get(s.sf_user_id, m[1], b ? null : sf));
+      if (req.method === 'POST') {
+        if (b) return json(res, 403, { error: 'אישור רק מהאפליקציה בדפדפן' });
+        const body = JSON.parse((await readBody(req, 2_000)).toString('utf8') || '{}');
+        return json(res, 200, await approvals.decide(s, sf, m[1], body.approve === true));
+      }
+    }
     if (req.method === 'POST' && p === '/api/apex') {
       const body = JSON.parse((await readBody(req, 2_000_000)).toString('utf8') || '{}');
+      // an MCP grant sends only through the MCP tools, which wait for the user's approval in the app
+      if (b?.kind === 'mcp' && OUTGOING.has(body.action)) return json(res, 403, { error: 'פעולה זו זמינה לחיבור MCP רק דרך כלי ה-MCP, באישור באפליקציה' });
       const logged = data.APEX_WRITES.has(body.action);
       const target = body.caseId || body.scheduleId || body.draft?.id || null;
       try {
@@ -552,6 +564,7 @@ async function api(req, res, p, url) {
     return json(res, 404, { error: 'not found' });
   } catch (e) {
     if (e instanceof data.NotFound) return json(res, 404, { error: e.message });
+    if (e instanceof approvals.ApprovalError) return json(res, 400, { error: e.message });
     if (e instanceof data.BadRequest || e instanceof SyntaxError) return json(res, 400, { error: e.message });
     if (e instanceof SalesforceError) {
       if (sfExpired(e)) {
@@ -564,6 +577,9 @@ async function api(req, res, p, url) {
     throw e;
   }
 }
+
+// Apex actions whose effect leaves the org (mail, uploads, sends that a schedule makes)
+const OUTGOING = new Set(['send', 'bulkSend', 'outreachSend', 'odataSend', 'odataPrepare', 'odataUpload', 'scheduleSave', 'scheduleRunNow']);
 
 function auditDetail(body, out) {
   switch (body.action) {
@@ -667,6 +683,9 @@ const server = http.createServer(async (req, res) => {
     }
   }
 });
+
+// Log a forgotten rejection instead of letting Node 22 end the process on it.
+process.on('unhandledRejection', (e) => console.error('[server] unhandled rejection', e?.stack || e));
 
 await migrate();
 await bridge.start();

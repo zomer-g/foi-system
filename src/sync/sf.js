@@ -21,6 +21,7 @@ export class SalesforceClient {
   async login() {
     if (!this.configured()) throw new Error('SF_RW_CLIENT_ID / SF_RW_CLIENT_SECRET are not set');
     const res = await fetch(`${LOGIN}/services/oauth2/token`, {
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: this.clientId, client_secret: this.clientSecret }),
@@ -35,6 +36,7 @@ export class SalesforceClient {
   async revoke() {
     if (!this.token) return;
     await fetch(`${LOGIN}/services/oauth2/revoke`, {
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token: this.token }),
@@ -46,6 +48,7 @@ export class SalesforceClient {
     if (!this.token) await this.login();
     const url = path.startsWith('http') ? path : `${this.instance}${path}`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(120_000),
       method,
       headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json', Accept: 'application/json', ...extraHeaders },
       body: body === undefined ? undefined : JSON.stringify(body),

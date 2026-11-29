@@ -3,16 +3,22 @@ import pg from 'pg';
 const url = process.env.DATABASE_URL;
 // Without DATABASE_URL (local development only) an in-memory PGlite stands in for Postgres. xhostd always sets it.
 export const pool = url
-  ? new pg.Pool({ connectionString: url, max: 5, ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined })
+  ? onError(new pg.Pool({ connectionString: url, max: 5, ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined }), 'app')
   : await devPool();
+
+// An idle client that the server drops (restart, failover) makes the pool emit 'error'; unheard, that kills the process.
+function onError(p, name) {
+  p.on('error', (e) => console.error(`[db] ${name} pool:`, e.message));
+  return p;
+}
 
 // The bridge and the commissioners sync (src/bridge, src/sync) keep their tables in their own Postgres schema of the same
 // database, so their table names (settings, runs, ...) never meet the app's. Locally each gets its own PGlite.
 export async function schemaPool(schema) {
   if (!/^[a-z_]+$/.test(schema)) throw new Error('bad schema name');
   if (!url) return devPool();
-  const p = new pg.Pool({ connectionString: url, max: 3, options: `-c search_path=${schema}`,
-    ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined });
+  const p = onError(new pg.Pool({ connectionString: url, max: 3, options: `-c search_path=${schema}`,
+    ssl: /sslmode=require/.test(url) ? { rejectUnauthorized: false } : undefined }), schema);
   await p.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
   return p;
 }
@@ -141,6 +147,8 @@ export async function migrate() {
     ALTER TABLE petition_runs ADD COLUMN IF NOT EXISTS opts text;
     ALTER TABLE petition_runs ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft';
     ALTER TABLE petition_runs ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+    -- a build that was running when the server stopped (a deploy) never finishes: its done stages stay, marked as such
+    UPDATE petition_runs SET status='interrupted', updated_at=now() WHERE status='building';
     -- AI provider API keys entered by an admin (ai.js), AES-GCM with SESSION_KEY. Only the last 4 characters are ever shown.
     CREATE TABLE IF NOT EXISTS ai_keys (
       provider text PRIMARY KEY,
@@ -149,6 +157,20 @@ export async function migrate() {
       updated_by text NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    -- an MCP action that leaves the org, waiting for the user's own approval in the app (approvals.js)
+    CREATE TABLE IF NOT EXISTS mcp_approvals (
+      id text PRIMARY KEY,
+      sf_user_id text NOT NULL,
+      tool text NOT NULL,
+      args text NOT NULL,
+      summary text NOT NULL,
+      client_name text,
+      status text NOT NULL DEFAULT 'pending',
+      result text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      decided_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS mcp_approvals_user ON mcp_approvals(sf_user_id, created_at DESC);
   `);
 }
 

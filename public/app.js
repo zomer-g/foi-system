@@ -17,6 +17,7 @@ import { adminAiView } from './admin.js';
 import { helpView } from './help.js';
 import { registerWorker, bindInstallButtons, watchNetwork } from './pwa.js';
 import { shareView } from './share.js';
+import { approveView } from './approve.js';
 import { openTab, draw as drawTabs } from './opentabs.js';
 
 // ---------- shell ----------
@@ -129,6 +130,7 @@ async function route() {
     else if (name === 'connect') await connectView();
     else if (name === 'help') helpView(parts);
     else if (name === 'share') await shareView(q);
+    else if (name === 'approve' && parts[1]) await approveView(parts[1]);
     else if (name === 'admin' && parts[1] === 'ai') await adminAiView();
     else location.hash = '#/foi/alerts';
   } catch (e) {
