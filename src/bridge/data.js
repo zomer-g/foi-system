@@ -3,7 +3,7 @@
 // the cases they own, and a reply Case always has the same owner as its request. A case number or email id that
 // belongs to someone else is answered as "not found", so the API does not reveal that it exists.
 
-import { recordUrl } from './sf.js';
+import { recordUrl, VERSION } from './sf.js';
 
 export const ID_RE = /^[a-zA-Z0-9]{15,18}$/;
 export const CASE_NUMBER_RE = /^\d{1,10}$/;
@@ -233,6 +233,95 @@ export async function inbox(sf, scope, sinceParam, now = new Date(), kind = 'all
   if (since < floor) since = floor;
   const items = (await sf.query(scope.inboxSoql(since, kind), 200)).map(emailRow);
   return { since: since.toISOString(), next: items.length ? items[items.length - 1].receivedAt : since.toISOString(), items };
+}
+
+// ---------- files ----------
+// Salesforce Files (ContentDocument, linked to the request, its replies or their emails) and old-style Attachments on
+// the emails. Listing is metadata for any token; the bytes need a token allowed to read bodies (index.js).
+
+export const FILE_MAX = 25 * 1024 * 1024;
+const FILE_ID_RE = /^(068|00P)[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$/;
+const idList = (ids) => ids.map((id) => {
+  if (!ID_RE.test(id)) throw new Error('bad id');
+  return `'${id}'`;
+}).join(',');
+const MIME = {
+  pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv',
+  txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', zip: 'application/zip',
+  eml: 'message/rfc822', msg: 'application/vnd.ms-outlook', html: 'text/html', htm: 'text/html', odt: 'application/vnd.oasis.opendocument.text',
+};
+export const mimeOf = (name, given) => (given && given !== 'application/octet-stream' ? given
+  : MIME[String(name).split('.').pop().toLowerCase()] || 'application/octet-stream');
+const fileName = (title, ext) => (ext && !String(title).toLowerCase().endsWith(`.${String(ext).toLowerCase()}`) ? `${title}.${ext}` : title);
+
+// cases: [{Id, CaseNumber}], emails: email records of those cases (from queries limited to the token's user)
+export async function filesOf(sf, cases, emails) {
+  const caseNo = new Map(cases.map((c) => [c.Id, num(c.CaseNumber)]));
+  const emailCase = new Map(emails.map((e) => [e.Id, num(e.Parent?.CaseNumber)]));
+  const owners = [...caseNo.keys(), ...emailCase.keys()];
+  const out = [];
+  if (owners.length) {
+    const links = await sf.query(`SELECT ContentDocumentId, LinkedEntityId, ContentDocument.Title, ContentDocument.FileExtension,
+      ContentDocument.ContentSize, ContentDocument.LatestPublishedVersionId, ContentDocument.CreatedDate
+      FROM ContentDocumentLink WHERE LinkedEntityId IN (${idList(owners)})`, 2000);
+    const seen = new Set();
+    for (const l of links) {
+      const d = l.ContentDocument || {};
+      if (seen.has(l.ContentDocumentId) || !d.LatestPublishedVersionId) continue;
+      seen.add(l.ContentDocumentId);
+      const onEmail = emailCase.has(l.LinkedEntityId);
+      out.push({
+        id: d.LatestPublishedVersionId, name: fileName(d.Title, d.FileExtension), size: d.ContentSize ?? null,
+        createdAt: isoTime(d.CreatedDate), caseNumber: onEmail ? emailCase.get(l.LinkedEntityId) : caseNo.get(l.LinkedEntityId),
+        emailId: onEmail ? l.LinkedEntityId : null,
+      });
+    }
+  }
+  if (emailCase.size) {
+    const atts = await sf.query(`SELECT Id, Name, BodyLength, ParentId, CreatedDate FROM Attachment
+      WHERE ParentId IN (${idList([...emailCase.keys()])})`, 2000);
+    for (const a of atts) {
+      out.push({ id: a.Id, name: a.Name, size: a.BodyLength ?? null, createdAt: isoTime(a.CreatedDate), caseNumber: emailCase.get(a.ParentId), emailId: a.ParentId });
+    }
+  }
+  return out.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+
+export async function requestFiles(sf, scope, caseNumber) {
+  const [c] = await sf.query(scope.caseByNumberSoql(caseNumber), 1);
+  if (!c) throw new NotFound('request not found');
+  const replies = await sf.query(scope.repliesSoql(c.Id), 200);
+  const cases = [c, ...replies];
+  const emails = await sf.query(scope.emailsOfSoql(cases.map((x) => x.Id)), 200);
+  return { caseNumber: num(c.CaseNumber), items: await filesOf(sf, cases, emails) };
+}
+
+// Is one of these records (Cases or EmailMessages) the token user's own?
+async function ownsAny(sf, scope, ids) {
+  const cases = ids.filter((id) => id.startsWith('500'));
+  const emails = ids.filter((id) => id.startsWith('02s'));
+  if (cases.length && (await sf.query(`SELECT Id FROM Case WHERE ${scope.caseOwner} AND Id IN (${idList(cases)}) LIMIT 1`, 1)).length) return true;
+  if (emails.length && (await sf.query(`SELECT Id FROM EmailMessage WHERE ${scope.emailOwner} AND Id IN (${idList(emails)}) LIMIT 1`, 1)).length) return true;
+  return false;
+}
+
+// → { name, type, data }. Someone else's file is "not found", like a case number.
+export async function fileDownload(sf, scope, id) {
+  if (!FILE_ID_RE.test(id || '')) throw new BadRequest('bad file id');
+  if (id.startsWith('068')) {
+    const [v] = await sf.query(`SELECT Id, Title, FileExtension, ContentDocumentId, ContentSize FROM ContentVersion WHERE Id = '${id}' LIMIT 1`, 1);
+    if (!v) throw new NotFound('file not found');
+    const links = await sf.query(`SELECT LinkedEntityId FROM ContentDocumentLink WHERE ContentDocumentId = '${v.ContentDocumentId}'`, 200);
+    if (!(await ownsAny(sf, scope, links.map((l) => l.LinkedEntityId)))) throw new NotFound('file not found');
+    if (v.ContentSize > FILE_MAX) throw new BadRequest('file larger than 25MB');
+    const name = fileName(v.Title, v.FileExtension);
+    return { name, type: mimeOf(name), data: await sf.binary(`/services/data/v${VERSION}/sobjects/ContentVersion/${id}/VersionData`, FILE_MAX) };
+  }
+  const [a] = await sf.query(`SELECT Id, Name, ContentType, BodyLength, ParentId FROM Attachment WHERE Id = '${id}' LIMIT 1`, 1);
+  if (!a || !(await ownsAny(sf, scope, [a.ParentId]))) throw new NotFound('file not found');
+  if (a.BodyLength > FILE_MAX) throw new BadRequest('file larger than 25MB');
+  return { name: a.Name, type: mimeOf(a.Name, a.ContentType), data: await sf.binary(`/services/data/v${VERSION}/sobjects/Attachment/${id}/Body`, FILE_MAX) };
 }
 
 export async function emailBody(sf, scope, emailId) {

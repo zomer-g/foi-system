@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { pool, migrate } from './db.js';
 import { sf } from './sf.js';
 import { authenticate, rateLimited, createToken, revokeToken, listTokens, listUserTokens, revokeUserToken } from './tokens.js';
-import { Scope, NotFound, BadRequest, ID_RE, listRequests, deadlines, scheduled, requestDetail, inbox, emailBody } from './data.js';
+import { Scope, NotFound, BadRequest, ID_RE, listRequests, deadlines, scheduled, requestDetail, inbox, emailBody, requestFiles, fileDownload } from './data.js';
 
 export const B = '/bridge';
 const TZ = 'Asia/Jerusalem';
@@ -90,6 +90,15 @@ async function api(req, res, p, url) {
       body = await inbox(sf, scope, q.since, new Date(), q.kind);
     } else if ((m = /^\/api\/v1\/requests\/(\d{1,10})$/.exec(p))) {
       body = await requestDetail(sf, scope, m[1], tok.bodies);
+    } else if ((m = /^\/api\/v1\/requests\/(\d{1,10})\/files$/.exec(p))) {
+      body = await requestFiles(sf, scope, m[1]);
+    } else if ((m = /^\/api\/v1\/files\/([a-zA-Z0-9]{15,18})$/.exec(p))) {
+      if (!tok.bodies) { status = 403; return sendJson(res, 403, { error: 'this token may not read file contents' }); }
+      const f = await fileDownload(sf, scope, m[1]);
+      return send(res, 200, f.data, f.type, {
+        'Content-Disposition': `attachment; filename="${String(f.name).replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+        'Content-Length': String(f.data.length),
+      });
     } else if ((m = /^\/api\/v1\/emails\/([a-zA-Z0-9]{15,18})$/.exec(p))) {
       if (!tok.bodies) { status = 403; return sendJson(res, 403, { error: 'this token may not read email text' }); }
       body = await emailBody(sf, scope, m[1]);

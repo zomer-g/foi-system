@@ -56,6 +56,18 @@ belongs to another user → `404`.
 - `body`: the text of the request (`{ text, truncated }`, up to 20,000 characters). Only for tokens allowed to read
   text (`canReadBodies`); otherwise the field is absent.
 
+### `/requests/{caseNumber}/files`
+The files of the request, its reply cases and their emails: Salesforce Files (once each, even when linked to both a
+case and an email) and attachments of the emails, oldest first. Metadata only, for any token.
+`{ caseNumber, items: [{ id, name, size, createdAt, caseNumber, emailId }] }`
+- `caseNumber`: the case the file sits on (the request or one of its reply cases); `emailId`: the email it came with,
+  or `null` for a file on the case itself. An email with `hasAttachments: true` has its files here.
+
+### `/files/{id}`
+The file itself (the bytes, with `Content-Type` and `Content-Disposition` carrying the file name), for an `id` from
+`/files` above. Only for tokens allowed to read text (`canReadBodies`), otherwise `403`. At most 25MB (`400` above
+that). A file that is not on one of the token user's own cases or emails → `404`.
+
 ### `/scheduled`
 Requests created by a bulk schedule and not sent yet (status `מתוזמנת`), soonest send first, at most 200.
 `{ items: [Request + { schedule, scheduleStatus }] }`

@@ -55,6 +55,24 @@ export class SalesforceClient {
     return text ? JSON.parse(text) : null;
   }
 
+  // A file's bytes (ContentVersion/VersionData or Attachment/Body). Refuses more than `max` bytes.
+  async binary(path, max, retried = false) {
+    if (!this.token || Date.now() - this.since > SESSION_MS) await this.login();
+    const res = await fetch(`${this.instance}${path}`, {
+      signal: AbortSignal.timeout(90_000),
+      headers: { Authorization: `Bearer ${this.token}` },
+    });
+    if (res.status === 401 && !retried) {
+      this.token = null;
+      return this.binary(path, max, true);
+    }
+    if (!res.ok) throw new Error(`Salesforce GET ${path} → ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    if (Number(res.headers.get('content-length') || 0) > max) throw new Error('file too large');
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > max) throw new Error('file too large');
+    return buf;
+  }
+
   async query(soql, max = 2000) {
     const out = [];
     let page = await this.request(`/services/data/v${VERSION}/query?q=${encodeURIComponent(soql)}`);
