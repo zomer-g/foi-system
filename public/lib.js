@@ -24,6 +24,14 @@ export const selected = (on) => (on ? raw('selected') : '');
 
 // ---------- api ----------
 
+// To the sign-in page, remembering where the user was going (an approval link, a case): the Salesforce sign-in
+// returns to "/", and app.js goes back there once signed in
+export const AFTER_LOGIN = 'foi:after-login';
+export function toLogin() {
+  if (/^#\/(?!login|share)[\w/-]/.test(location.hash)) sessionStorage.setItem(AFTER_LOGIN, location.hash.slice(0, 300));
+  location.hash = '#/login';
+}
+
 export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   let res;
   try {
@@ -40,7 +48,7 @@ export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.login) {
-    location.hash = '#/login';
+    toLogin();
     throw Object.assign(new Error(data.error || 'לא מחובר'), { login: true });
   }
   if (!res.ok) throw new Error(data.error || `שגיאה ${res.status}`);

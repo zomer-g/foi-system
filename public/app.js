@@ -6,7 +6,7 @@
 import {
   $, $$, view, h, raw, render, checked, selected, api, apex, session, when, fullWhen, dateOnly, size, status, CATEGORY, RT_LABEL,
   isFoi, deadlineTag, catTag, toast, sanitize, escHtml, mailFrame, skeleton, empty, caseRow, tabBar, chips, bindChips, pagedList,
-  openSheet, closeSheet, openLink,
+  openSheet, closeSheet, openLink, toLogin, AFTER_LOGIN,
 } from './lib.js';
 import * as foi from './foi.js';
 import { tasksView, alertsView } from './tasks.js';
@@ -101,7 +101,11 @@ async function route() {
       $('[data-retry]', view).addEventListener('click', route);
       return;
     }
-    if (!me) { location.hash = '#/login'; return; }
+    // signed out: remember where the link pointed (an approval, a case), since the Salesforce sign-in returns to "/"
+    if (!me) { toLogin(); return; }
+    const back = sessionStorage.getItem(AFTER_LOGIN);
+    sessionStorage.removeItem(AFTER_LOGIN);
+    if (back && /^#\/[\w/?=&.-]+$/.test(back) && back !== location.hash) { location.hash = back; return; }
   }
   if (name === 'foi' || name === 'petition' || name === 'petition-run') setNav('foi');
   else if (GENERAL.includes(name)) setNav('general');
