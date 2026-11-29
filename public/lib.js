@@ -133,7 +133,9 @@ export function sanitize(html) {
       }
       for (const a of [...child.attributes]) {
         const v = a.value.trim().toLowerCase();
-        if (!OK_ATTRS.has(a.name) || (a.name === 'href' && !/^(https?:|mailto:)/.test(v)) || (a.name === 'style' && /url\(|expression|javascript/.test(v))) child.removeAttribute(a.name);
+        // a style may not lift the mail out of its place (a fixed layer over the page, a fake dialog)
+        if (!OK_ATTRS.has(a.name) || (a.name === 'href' && !/^(https?:|mailto:)/.test(v))
+          || (a.name === 'style' && /url\(|expression|javascript|position\s*:\s*(fixed|absolute|sticky)|z-index/.test(v))) child.removeAttribute(a.name);
       }
       if (child.tagName === 'A') { child.setAttribute('target', '_blank'); child.setAttribute('rel', 'noopener noreferrer'); }
       walk(child);

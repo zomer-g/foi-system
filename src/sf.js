@@ -30,6 +30,8 @@ export function forgetAccess(idHash) {
 }
 
 export function rememberAccess(idHash, token) {
+  // an entry is dropped on 401 or sign-out; past this size the oldest go (they are re-fetched by refresh when needed)
+  if (access.size > 5000) for (const k of [...access.keys()].slice(0, 1000)) access.delete(k);
   access.set(idHash, { token, at: Date.now() });
 }
 
@@ -56,12 +58,35 @@ export async function revoke(refreshToken) {
 
 async function refresh(session) {
   if (!session.refresh_enc) throw new SalesforceError(401, { error: 'session_expired', error_description: 'החיבור ל-Salesforce פג. יש להתחבר מחדש.' });
-  const { rows: [row] } = await pool.query('SELECT refresh_enc FROM sessions WHERE id_hash=$1', [session.id_hash]);
-  if (!row) throw new SalesforceError(401, { error: 'session_expired' });
-  const body = await tokenRequest({ grant_type: 'refresh_token', refresh_token: decrypt(row.refresh_enc) });
+  const current = async () => {
+    const { rows: [row] } = await pool.query('SELECT refresh_enc FROM sessions WHERE id_hash=$1', [session.id_hash]);
+    if (!row) throw new SalesforceError(401, { error: 'session_expired' });
+    return row.refresh_enc;
+  };
+  const used = await current();
+  let body;
+  try {
+    body = await tokenRequest({ grant_type: 'refresh_token', refresh_token: decrypt(used) });
+  } catch (e) {
+    // the lock above is per process: during a deploy the old and the new process can both refresh, and the loser's
+    // token is already spent. If the row holds a newer one, the other process rotated it: use that one instead.
+    if (!(e instanceof SalesforceError && e.code === 'invalid_grant')) throw e;
+    const now = await current();
+    if (now === used) throw e;
+    body = await tokenRequest({ grant_type: 'refresh_token', refresh_token: decrypt(now) });
+  }
   if (body.refresh_token) {
-    // refresh token rotation: the old one is now spent
-    await pool.query('UPDATE sessions SET refresh_enc=$2 WHERE id_hash=$1', [session.id_hash, encrypt(body.refresh_token)]);
+    // refresh token rotation: the old one is now spent, so the new one must reach the row (a lost write signs the user out)
+    const enc = encrypt(body.refresh_token);
+    for (let i = 0; ; i += 1) {
+      try {
+        await pool.query('UPDATE sessions SET refresh_enc=$2 WHERE id_hash=$1', [session.id_hash, enc]);
+        break;
+      } catch (e) {
+        if (i >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+      }
+    }
   }
   rememberAccess(session.id_hash, body.access_token);
   return body.access_token;
@@ -83,7 +108,7 @@ export class Sf {
   }
 
   // → parsed JSON, or the Response itself when raw is set (file downloads)
-  async request(method, path, body, { raw = false, retried = false } = {}) {
+  async request(method, path, body, { raw = false, retried = false, busyRetried = false } = {}) {
     const token = await accessToken(this.session, retried);
     const url = path.startsWith('http') ? path : `${this.base}${path.startsWith('/services/') ? '' : `/services/data/v${VERSION}`}${path}`;
     const res = await fetch(url, {
@@ -95,6 +120,13 @@ export class Sf {
     if (res.status === 401 && !retried && this.session.refresh_enc) {
       forgetAccess(this.session.id_hash);
       return this.request(method, path, body, { raw, retried: true });
+    }
+    // a passing limit or outage (429 / 503): one more try for a read, after Retry-After (at most 5 s)
+    if ((res.status === 429 || res.status === 503) && method === 'GET' && !busyRetried) {
+      const wait = Math.min(Number(res.headers.get('retry-after')) || 1, 5) * 1000;
+      await res.body?.cancel().catch(() => {});
+      await new Promise((r) => setTimeout(r, wait));
+      return this.request(method, path, body, { raw, retried, busyRetried: true });
     }
     if (raw && res.ok) return res;
     const text = await res.text();

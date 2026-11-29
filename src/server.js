@@ -11,6 +11,8 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { pool, migrate, audit } from './db.js';
 import { random, sha256, challenge, encrypt, decrypt } from './crypto.js';
 import { Sf, LOGIN, SalesforceError, tokenRequest, revoke, rememberAccess, forgetAccess } from './sf.js';
@@ -40,6 +42,8 @@ const SECURITY = {
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // https only, from the first visit on (browsers ignore it on http://localhost)
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   // email bodies render in sandboxed srcdoc iframes, which inherit this policy: no scripts, no remote images
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
     + "frame-src 'self' about:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' " + LOGIN,
@@ -93,6 +97,7 @@ async function loadSession(idHash, web) {
     AND last_seen_at > now() - interval '${SESSION_IDLE_DAYS} days'`, [idHash]);
   if (!s) return null;
   if (Date.now() - (lastSeenWrites.get(idHash) || 0) > 5 * 60_000) {
+    if (lastSeenWrites.size > 5000) lastSeenWrites = new Map(); // only throttles a write: forgetting is harmless
     lastSeenWrites.set(idHash, Date.now());
     pool.query('UPDATE sessions SET last_seen_at=now() WHERE id_hash=$1', [idHash]).catch(() => {});
   }
@@ -176,7 +181,9 @@ async function callback(req, res, url) {
   const { rows: [st] } = await pool.query(
     `DELETE FROM oauth_states WHERE state_hash=$1 AND created_at > now() - interval '10 minutes' RETURNING verifier, next, pending`, [sha256(state)]);
   if (url.searchParams.get('error')) {
-    return redirect(res, `/#/login?error=${encodeURIComponent(url.searchParams.get('error_description') || url.searchParams.get('error'))}`);
+    // Salesforce's own words only for a sign-in this server started: a crafted link could put any text on the page
+    const why = st ? String(url.searchParams.get('error_description') || url.searchParams.get('error')).slice(0, 200) : 'הכניסה נכשלה. נסו שוב.';
+    return redirect(res, `/#/login?error=${encodeURIComponent(why)}`);
   }
   if (!st) return redirect(res, '/#/login?error=' + encodeURIComponent('תוקף הכניסה פג. נסו שוב.'));
   const t = await tokenRequest({ grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: callbackUrl(req), code_verifier: st.verifier });
@@ -194,6 +201,18 @@ async function form(req) {
   const raw = (await readBody(req, 16_000)).toString('utf8');
   return /application\/json/.test(req.headers['content-type'] || '') ? JSON.parse(raw || '{}') : Object.fromEntries(new URLSearchParams(raw));
 }
+
+// a small in-memory limit on unauthenticated writes (client registration, sign-in starts): key → { start, n }
+const limits = new Map();
+function tooMany(key, max, windowMs, now = Date.now()) {
+  if (limits.size > 10_000) for (const [k, v] of limits) if (now - v.start > windowMs) limits.delete(k);
+  const w = limits.get(key);
+  if (!w || now - w.start > windowMs) { limits.set(key, { start: now, n: 1 }); return false; }
+  w.n += 1;
+  return w.n > max;
+}
+// behind xhostd's proxy the client is the first X-Forwarded-For hop
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
 
 const oauthError = (res, e) => json(res, e.status || 400, { error: e.code || 'invalid_request', error_description: e.message }, oauth.CORS);
 
@@ -227,7 +246,10 @@ async function oauthRoutes(req, res, p, url) {
   if (p.startsWith('/.well-known/oauth-protected-resource')) return json(res, 200, meta.resource, oauth.CORS);
   if (p === '/.well-known/oauth-authorization-server' || p === '/.well-known/openid-configuration') return json(res, 200, meta.server, oauth.CORS);
   try {
-    if (p === '/oauth/register' && req.method === 'POST') return json(res, 201, await oauth.register(await form(req)), oauth.CORS);
+    if (p === '/oauth/register' && req.method === 'POST') {
+      if (tooMany(`reg:${clientIp(req)}`, 20, 3600_000)) return oauthError(res, new oauth.OAuthError('slow_down', 'too many registrations, try later', 429));
+      return json(res, 201, await oauth.register(await form(req)), oauth.CORS);
+    }
     if (p === '/oauth/token' && req.method === 'POST') return json(res, 200, await oauth.token(await form(req)), oauth.CORS);
     if (p === '/oauth/authorize' && (req.method === 'GET' || req.method === 'POST')) return await authorize(req, res, url);
   } catch (e) {
@@ -282,7 +304,9 @@ async function logout(req, res, url) {
 // local development only: sign in with an access token from `sf org display` (never set on xhostd)
 // ?kind=api makes a dev API token instead (to try /mcp and Bearer calls locally)
 async function devLogin(req, res, url) {
-  if (!DEV || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(res, 404, 'not found');
+  // the Host header is the caller's to set: check where the connection comes from
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  if (!DEV || !local || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(res, 404, 'not found');
   const instance = process.env.DEV_SF_INSTANCE || LOGIN;
   // a CLI session id is not accepted by /oauth2/userinfo, so ask the REST API who it is
   const r = await fetch(`${instance}/services/data/v62.0/chatter/users/me`, { headers: { Authorization: `Bearer ${process.env.DEV_SF_ACCESS_TOKEN}` } });
@@ -381,7 +405,11 @@ async function api(req, res, p, url) {
     if (req.method === 'GET' && (m = /^\/api\/contact\/(\w+)$/.exec(p))) return json(res, 200, await data.contact(sf, m[1]));
     if (req.method === 'GET' && (m = /^\/api\/bulk\/(\w+)$/.exec(p))) return json(res, 200, await data.bulk(sf, m[1]));
     if (req.method === 'GET' && (m = /^\/api\/case\/(\w+)\/fields$/.exec(p))) return json(res, 200, await data.caseFields(sf, m[1]));
-    if (req.method === 'GET' && (m = /^\/api\/case\/(\w+)\/correspondence$/.exec(p))) return json(res, 200, await data.correspondence(sf, m[1]));
+    if (req.method === 'GET' && (m = /^\/api\/case\/(\w+)\/correspondence$/.exec(p))) {
+      const out = await data.correspondence(sf, m[1]);
+      audit(s, 'read:correspondence', m[1], true, null);
+      return json(res, 200, out);
+    }
     if (req.method === 'GET' && (m = /^\/api\/case\/(\w+)$/.exec(p))) return json(res, 200, await data.caseDetail(sf, m[1]));
     if (req.method === 'GET' && (m = /^\/api\/case\/(\w+)\/form$/.exec(p))) return json(res, 200, await data.caseForm(sf, m[1]));
     // AI provider keys (#/admin/ai): admins only, from the browser session only; the value never comes back
@@ -506,7 +534,12 @@ async function api(req, res, p, url) {
       const j = petition.job(s.sf_user_id, m[1]);
       return j ? json(res, 200, j) : json(res, 404, { error: 'הבנייה לא נמצאה: ייתכן שהשרת הופעל מחדש באמצע. השלבים שהושלמו נשמרו ברשימת הריצות.' });
     }
-    if (req.method === 'GET' && (m = /^\/api\/email\/(\w+)$/.exec(p))) return json(res, 200, await data.email(sf, m[1]));
+    // reads of message bodies and files are logged too (who saw what), not only writes
+    if (req.method === 'GET' && (m = /^\/api\/email\/(\w+)$/.exec(p))) {
+      const out = await data.email(sf, m[1]);
+      audit(s, 'read:email', m[1], true, null);
+      return json(res, 200, out);
+    }
     if (req.method === 'GET' && (m = /^\/api\/file\/(cv|att)\/(\w+)$/.exec(p))) {
       const { res: sfRes, name } = await data.file(sf, m[1], m[2]);
       res.writeHead(200, {
@@ -516,8 +549,9 @@ async function api(req, res, p, url) {
         'Cache-Control': 'private, max-age=300',
         'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
       });
-      for await (const chunk of sfRes.body) res.write(chunk);
-      return res.end();
+      audit(s, 'read:file', m[2], true, { name: name || null });
+      // streamed with backpressure; a client that goes away also stops the download from Salesforce
+      return await pipeline(Readable.fromWeb(sfRes.body), res).catch((e) => { if (e.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw e; });
     }
     if (req.method === 'POST' && (m = /^\/api\/case\/(\w+)$/.exec(p))) {
       const body = JSON.parse((await readBody(req, 64_000)).toString('utf8') || '{}');
@@ -555,6 +589,7 @@ async function api(req, res, p, url) {
       try {
         const out = await data.apex(sf, body);
         if (logged) audit(s, body.action, target || out.bulkId || out.scheduleId || null, true, auditDetail(body, out));
+        else if (body.action === 'export') audit(s, 'read:export', target, true, null);
         return json(res, 200, out);
       } catch (e) {
         if (logged) audit(s, body.action, target, false, { error: e.message });
@@ -649,7 +684,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname.replace(/\/+$/, '') || '/';
   try {
-    if (p === '/healthz') return send(res, 200, 'ok');
+    // the database answers (sessions live there): otherwise the platform should see the app as down
+    if (p === '/healthz') {
+      const ok = await Promise.race([pool.query('SELECT 1').then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 3000))]);
+      return send(res, ok ? 200 : 503, ok ? 'ok' : 'database unavailable');
+    }
     if (p === '/login' && req.method === 'GET') return await login(req, res, url);
     if (p === '/oauth/callback' && req.method === 'GET') return await callback(req, res, url);
     if (p === '/logout' && req.method === 'POST') return await logout(req, res, url);
@@ -679,7 +718,7 @@ const server = http.createServer(async (req, res) => {
     console.error('[server]', req.method, p, e.message);
     if (!res.headersSent) {
       if (p.startsWith('/api/')) json(res, 500, { error: 'שגיאת שרת' });
-      else redirect(res, '/#/login?error=' + encodeURIComponent('הכניסה נכשלה: ' + e.message.slice(0, 200)));
+      else redirect(res, '/#/login?error=' + encodeURIComponent('הכניסה נכשלה. נסו שוב.'));
     }
   }
 });
@@ -688,7 +727,24 @@ const server = http.createServer(async (req, res) => {
 process.on('unhandledRejection', (e) => console.error('[server] unhandled rejection', e?.stack || e));
 
 await migrate();
-await bridge.start();
-await sync.start();
+// the bridge and the sync are side parts: a failure there (a migration, a permission) must not keep the app down
+await bridge.start().catch((e) => console.error('[bridge] start failed:', e.message));
+await sync.start().catch((e) => console.error('[sync] start failed:', e.message));
 push.start();
-server.listen(PORT, '0.0.0.0', () => console.log(`[server] listening on ${PORT}${DEV ? ' (dev login enabled)' : ''}`));
+server.listen(PORT, DEV ? '127.0.0.1' : '0.0.0.0', () => console.log(`[server] listening on ${PORT}${DEV ? ' (dev login enabled, localhost only)' : ''}`));
+
+// A redeploy stops this process with SIGTERM: stop taking requests, let the open ones finish (a send to Apex, an
+// upload, a PDF) for up to 20 s, then close the database pool.
+let stopping = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`[server] ${sig}: finishing open requests`);
+    push.stop();
+    const done = () => Promise.resolve(pool.end?.()).catch(() => {}).finally(() => process.exit(0));
+    server.close(done);
+    server.closeIdleConnections?.();
+    setTimeout(done, 20_000).unref();
+  });
+}

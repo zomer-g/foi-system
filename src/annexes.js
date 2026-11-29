@@ -146,7 +146,9 @@ async function bytesOf(sf, data, kind, fileId) {
 }
 
 // what one annex holds: a list of parts { mail } | { text } | { pdf: bytes, name } | { image: bytes, name } | { note }
-export async function contentOf(sf, data, a, { detail, ownMail }) {
+// The whole bundle is built in memory, so its files share one budget: past it a file is named, not merged.
+export const BUDGET_BYTES = 80 * 1024 * 1024;
+export async function contentOf(sf, data, a, { detail, ownMail, budget = { left: BUDGET_BYTES } }) {
   const src = a.source || { type: 'none' };
   const parts = [];
   const attached = async (files, wanted = () => true) => {
@@ -155,8 +157,17 @@ export async function contentOf(sf, data, a, { detail, ownMail }) {
         if (!/\.(gif|bmp)$|^image\d*\./i.test(f.title || '')) parts.push({ note: `הקובץ "${f.title}" מצורף בנפרד (אינו PDF או תמונה)` });
         continue;
       }
+      if (f.size != null && f.size > budget.left) {
+        parts.push({ note: `הקובץ "${f.title}" מצורף בנפרד (קובץ הנספחים הגיע לגודל המרבי)` });
+        continue;
+      }
       try {
         const { bytes, name } = await bytesOf(sf, data, f.kind, f.id);
+        if (bytes.length > budget.left) {
+          parts.push({ note: `הקובץ "${f.title}" מצורף בנפרד (קובץ הנספחים הגיע לגודל המרבי)` });
+          continue;
+        }
+        budget.left -= bytes.length;
         parts.push(isPdf(name, f.extension) ? { pdf: bytes, name } : { image: bytes, name });
       } catch (e) {
         parts.push({ note: `לא ניתן היה לקרוא את "${f.title}": ${e.message}` });
@@ -271,6 +282,7 @@ export async function gather(sf, data, caseId, doc) {
   const detail = first.rootId && first.rootId !== first.case.Id ? await data.caseDetail(sf, first.rootId) : first;
   const ownMail = new Set(doc.annexes.filter((a) => a.source?.type === 'email' && a.source.emailId).map((a) => a.source.emailId));
   const out = [];
-  for (const a of doc.annexes) out.push({ title: a.title, parts: await contentOf(sf, data, a, { detail, ownMail }) });
+  const budget = { left: BUDGET_BYTES };
+  for (const a of doc.annexes) out.push({ title: a.title, parts: await contentOf(sf, data, a, { detail, ownMail, budget }) });
   return out;
 }

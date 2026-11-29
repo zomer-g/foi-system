@@ -42,6 +42,24 @@ async function readForm(req) {
 
 // ---------- API ----------
 
+// Salesforce user id → { active, at }, re-read every 10 minutes. A failed read lets the call through (logged): the
+// check is on top of the token itself, and Instinct should not stop on a passing Salesforce error.
+const active = new Map();
+async function userActive(userId) {
+  if (!userId || !ID_RE.test(userId)) return true;
+  const c = active.get(userId);
+  if (c && Date.now() - c.at < 600_000) return c.active;
+  try {
+    const [u] = await sf.query(`SELECT IsActive FROM User WHERE Id = '${userId}'`, 1);
+    const on = u ? u.IsActive !== false : false;
+    active.set(userId, { active: on, at: Date.now() });
+    return on;
+  } catch (e) {
+    console.error('[bridge] user check', userId, e.message);
+    return true;
+  }
+}
+
 async function api(req, res, p, url) {
   const started = Date.now();
   let tok = null;
@@ -51,6 +69,8 @@ async function api(req, res, p, url) {
     if (req.method !== 'GET') { status = 405; return sendJson(res, 405, { error: 'read-only API: GET only' }); }
     tok = await authenticate(req.headers);
     if (!tok) { status = 401; return sendJson(res, 401, { error: 'missing or invalid token' }); }
+    // the integration user reads for the token's user: once that user is deactivated in Salesforce, the token stops
+    if (!(await userActive(tok.sf_user_id))) { status = 401; error = 'user inactive'; return sendJson(res, 401, { error: 'the Salesforce user of this token is inactive' }); }
     if (rateLimited(tok.id)) { status = 429; return sendJson(res, 429, { error: 'too many requests (120 a minute)' }, { 'Retry-After': '60' }); }
     const scope = new Scope(tok.sf_user_id);
     const q = Object.fromEntries(url.searchParams);

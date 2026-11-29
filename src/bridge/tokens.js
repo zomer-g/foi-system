@@ -74,6 +74,7 @@ export async function authenticate(headers) {
 // Simple per-token limit: 120 calls a minute.
 const windows = new Map();
 export function rateLimited(tokenId, now = Date.now()) {
+  if (windows.size > 1000) for (const [k, v] of windows) if (now - v.start > 60_000) windows.delete(k);
   const w = windows.get(tokenId);
   if (!w || now - w.start > 60_000) {
     windows.set(tokenId, { start: now, n: 1 });

@@ -251,6 +251,8 @@ const TOOLS = [
     } },
 ];
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+// reads of message bodies, logged as the app logs them
+const READS_LOGGED = new Set(['get_email', 'export_correspondence']);
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
@@ -276,6 +278,7 @@ export async function handle(msg, ctx) {
         const out = await tool.run(args, ctx);
         // an action waiting for approval is logged by approvals.js (when requested, and again when it runs)
         if ((tool.write || tool.annotations === WRITE) && out?.status !== 'awaiting_approval') audit(ctx.s, `mcp:${tool.name}`, args.case_id || args.task_id || null, true, null);
+        else if (READS_LOGGED.has(tool.name)) audit(ctx.s, `mcp:read:${tool.name}`, args.email_id || args.case_id || null, true, null);
         return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out && typeof out === 'object' && !Array.isArray(out) ? out : { result: out } } };
       } catch (e) {
         if (ctx.fatal?.(e)) throw e;

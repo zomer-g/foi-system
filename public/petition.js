@@ -4,6 +4,18 @@
 
 import { $, $$, view, h, raw, render, api, checked, selected, toast, skeleton, empty, dateOnly, caseRow, session } from './lib.js';
 
+// one poll of a build; a passing network error (up to 5 in a row) keeps waiting with the last state, since the build
+// goes on on the server either way
+async function poll(job, last, tries = 0) {
+  try {
+    return await api(`/api/petition/${job}`);
+  } catch (e) {
+    if (tries >= 4 || /לא נמצאה/.test(e.message)) throw e;
+    await new Promise((r) => setTimeout(r, 3000));
+    return poll(job, last, tries + 1);
+  }
+}
+
 // #/foi/petition: requests a petition may fit, overdue ones first
 export async function petitionHub(tabs) {
   render(view, h`${tabs}<div class="card"><h1>מחולל עתירה</h1>
@@ -88,7 +100,7 @@ async function generate(ctx, use = [], revise = null, saveGuidance = false) {
     let j;
     do {
       await new Promise((r) => setTimeout(r, 3000));
-      j = await api(`/api/petition/${job}`);
+      j = await poll(job, j);
       statusEl.textContent = `בונה… ${j.seconds} שניות`;
       render($('[data-live]', view), buildLog(j.stages));
     } while (j.status === 'running');
@@ -358,11 +370,12 @@ export async function petitionRunView(runId) {
       let j;
       do {
         await new Promise((r) => setTimeout(r, 3000));
-        j = await api(`/api/petition/${job}`);
+        j = await poll(job, j);
         $('[data-status]', view).textContent = `בונה… ${j.seconds} שניות`;
         render($('[data-live]', view), buildLog(j.stages));
       } while (j.status === 'running');
       if (j.status === 'error') throw new Error(j.error);
+      if (!j.draft.runId) throw new Error('הטיוטה נבנתה אך לא נשמרה. נסו שוב.');
       location.hash = `#/petition-run/${j.draft.runId}`;
     } catch (e) { toast(e.message, true); }
   });

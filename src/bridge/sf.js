@@ -19,7 +19,13 @@ export class SalesforceClient {
     return Boolean(this.clientId && this.clientSecret);
   }
 
-  async login() {
+  // parallel requests that find the token expired share one sign-in
+  login() {
+    if (!this.signingIn) this.signingIn = this.signIn().finally(() => { this.signingIn = null; });
+    return this.signingIn;
+  }
+
+  async signIn() {
     if (!this.configured()) throw new Error('SF_RO_CLIENT_ID / SF_RO_CLIENT_SECRET are not set');
     const res = await fetch(`${LOGIN}/services/oauth2/token`, {
       signal: AbortSignal.timeout(30_000),

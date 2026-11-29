@@ -59,7 +59,8 @@ async function askGemini({ key, model }, { system, prompt, schema, effort, maxTo
 async function askClaude({ key }, { system, prompt, schema, effort, maxTokens }, client) {
   if (!client) {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    client = new Anthropic({ apiKey: key });
+    // explicit limits: the SDK default (10 minutes a try, 2 retries) could hold one stage for half an hour
+    client = new Anthropic({ apiKey: key, timeout: 8 * 60_000, maxRetries: 1 });
   }
   // a declined request is re-run server side on Anthropic's recommended fallback model instead of failing
   const stream = client.beta.messages.stream({

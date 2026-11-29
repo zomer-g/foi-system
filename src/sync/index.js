@@ -342,7 +342,12 @@ function sameOrigin(req) {
 
 async function readForm(req) {
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 256_000) throw new Error('body too large');
+    chunks.push(c);
+  }
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 

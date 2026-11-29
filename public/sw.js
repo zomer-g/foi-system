@@ -2,7 +2,7 @@
 // Case data, emails and files are never cached: /api, /login, /oauth and /logout always go to the network. It also
 // shows Web Push notifications (a case number or a task count, never email content), runs their buttons, opens the app
 // on a tap, and receives files shared from the phone (share target, held in memory only, see below).
-const SHELL = 'foi-shell-v24';
+const SHELL = 'foi-shell-v25';
 const FILES = ['/', '/app.js', '/lib.js', '/foi.js', '/tasks.js', '/export.js', '/petition.js', '/admin.js', '/connect.js', '/help.js', '/pwa.js', '/opentabs.js',
   '/share.js', '/approve.js', '/app.css', '/manifest.webmanifest', '/offline.html', '/offline.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 // shells before v17 had no "new version" banner, and v17's banner could hang where controllerchange never fires: a page
@@ -36,8 +36,22 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method === 'POST' && url.pathname === '/share') return e.respondWith(receiveShare(e));
   if (e.request.method !== 'GET') return;
   if (/^\/(api|login|oauth|logout|dev-login|healthz|help-img|mcp|share)(\/|$)/.test(url.pathname)) return;
-  // network first, so a deploy shows at once; offline: the cached shell file, and for a page the offline page
-  e.respondWith(fetch(e.request).then((res) => {
+  // network first, so a deploy shows at once; offline: the cached shell file, and for a page the offline page.
+  // On a network that barely answers, a shell file falls back to its cached copy after 4 s instead of waiting minutes.
+  const net = fetch(e.request);
+  net.catch(() => {}); // a late failure after the cached copy was served is no error
+  if (FILES.includes(url.pathname)) {
+    e.respondWith(Promise.race([net, new Promise((r) => setTimeout(r, 4000))]).then(async (res) => {
+      if (res) {
+        if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(e.request, copy)); }
+        return res;
+      }
+      return (await caches.match(url.pathname)) || net;
+    }).catch(async () => (await caches.match(url.pathname))
+      || new Response('offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })));
+    return;
+  }
+  e.respondWith(net.then((res) => {
     if (res.ok && FILES.includes(url.pathname)) {
       const copy = res.clone();
       caches.open(SHELL).then((c) => c.put(e.request, copy));

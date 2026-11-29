@@ -39,9 +39,20 @@ export async function state(userId) {
   return { enabled: enabled(), publicKey: vapid()?.publicKey || null, subscriptions: r.n };
 }
 
+// the browsers' push services: the server posts to the endpoint every few minutes, so it must not be any URL
+const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'];
+function pushHost(endpoint) {
+  try {
+    const h = new URL(endpoint).hostname;
+    return PUSH_HOSTS.some((x) => h === x || h.endsWith(`.${x}`));
+  } catch {
+    return false;
+  }
+}
+
 export async function subscribe(userId, sub) {
   if (!enabled()) throw new data.BadRequest('התראות לא מוגדרות בשרת');
-  const ok = typeof sub?.endpoint === 'string' && /^https:\/\/[^\s]{10,1000}$/.test(sub.endpoint)
+  const ok = typeof sub?.endpoint === 'string' && /^https:\/\/[^\s]{10,1000}$/.test(sub.endpoint) && pushHost(sub.endpoint)
     && typeof sub.keys?.p256dh === 'string' && typeof sub.keys?.auth === 'string' && sub.keys.p256dh.length < 200 && sub.keys.auth.length < 100;
   if (!ok) throw new data.BadRequest('הרשמה לא תקינה');
   await pool.query(`INSERT INTO push_subs(endpoint, sf_user_id, p256dh, auth) VALUES($1,$2,$3,$4)
@@ -136,20 +147,27 @@ export async function checkUser(userId) {
 
   // snoozes that ended: alert again what is still unread
   // (a snoozed request reminder just comes back in the alerts list, and in the next morning's push)
-  const { rows: woke } = await pool.query('DELETE FROM snoozes WHERE sf_user_id=$1 AND until <= now() RETURNING record_id', [userId]);
-  const wokeMail = woke.filter((r) => r.record_id.startsWith('02s'));
-  if (wokeMail.length) {
-    const unread = await data.unreadOf(sf, wokeMail.map((r) => r.record_id).slice(0, 50));
-    if (unread.length) await pushMail(userId, unread, true);
-  }
+  // (deleted only after Salesforce answered, so a failed call brings them back on the next round)
+  const { rows: woke } = await pool.query('SELECT record_id FROM snoozes WHERE sf_user_id=$1 AND until <= now()', [userId]);
+  const wokeMail = woke.filter((r) => r.record_id.startsWith('02s')).map((r) => r.record_id).slice(0, 50);
+  const unread = wokeMail.length ? await data.unreadOf(sf, wokeMail) : [];
+  const gone = [...wokeMail, ...woke.map((r) => r.record_id).filter((id) => !id.startsWith('02s'))];
+  if (gone.length) await pool.query('DELETE FROM snoozes WHERE sf_user_id=$1 AND until <= now() AND record_id = ANY($2)', [userId, gone]);
+  if (unread.length) await pushMail(userId, unread, true);
 
   // the morning: each task due today (new from the 07:00 job, or snoozed to today), claimed in the database so it goes out once
   if (israelClock() >= DAILY_AT) {
     const day = data.israelDay();
-    const { rowCount } = await pool.query(`UPDATE user_state SET push_daily_on=$2 WHERE sf_user_id=$1
+    const { rows: [due] } = await pool.query(`SELECT 1 FROM user_state WHERE sf_user_id=$1
       AND (push_daily_on IS NULL OR push_daily_on < $2::date)`, [userId, day]);
+    // read Salesforce first and claim the day after: a failed read leaves the morning summary for the next round
+    const morning = due ? await data.morningTasks(sf) : null;
+    const snz0 = due ? await snoozedIds(userId) : null;
+    const reminders = due ? (await data.requestReminders(sf, day)).filter((r) => !snz0.has(r.id)) : null;
+    const { rowCount } = due ? await pool.query(`UPDATE user_state SET push_daily_on=$2 WHERE sf_user_id=$1
+      AND (push_daily_on IS NULL OR push_daily_on < $2::date)`, [userId, day]) : { rowCount: 0 };
     if (rowCount) {
-      const { today, late } = await data.morningTasks(sf);
+      const { today, late } = morning;
       if (today.length && today.length <= 5) {
         for (const t of today) {
           const url = t.caseId ? `/#/case/${t.caseId}${TASK_URL[t.kind] ? `?compose=${TASK_URL[t.kind]}` : ''}` : '/#/tasks';
@@ -161,8 +179,7 @@ export async function checkUser(userId) {
         await sendTo(userId, { title: 'משימות להיום', body: `${today.length} להיום · ${late} באיחור`, url: '/#/foi/alerts', tag: 'daily' });
       }
       // request reminders (receipt after 14 days, deadline today or tomorrow), each once a morning while it stands
-      const snz = await snoozedIds(userId);
-      const rems = (await data.requestReminders(sf, day)).filter((r) => !snz.has(r.id));
+      const rems = reminders;
       if (rems.length && rems.length <= 5) {
         for (const r of rems) {
           await sendTo(userId, { title: REM_TITLE[r.kind], body: `תיק ${r.case.CaseNumber}${r.case.Account?.Name ? ` · ${r.case.Account.Name}` : ''}`,
@@ -198,9 +215,12 @@ async function checkAll() {
   }
 }
 
+const timers = [];
+export function stop() {
+  timers.splice(0).forEach((t) => clearTimeout(t));
+}
 export function start() {
   if (!enabled()) return console.log('[push] VAPID_PRIVATE_KEY is not set: push is off');
   const run = () => checkAll().catch((e) => console.error('[push] check all', e.message));
-  setInterval(run, CHECK_MS).unref();
-  setTimeout(run, 20_000).unref();
+  timers.push(setInterval(run, CHECK_MS).unref(), setTimeout(run, 20_000).unref());
 }
