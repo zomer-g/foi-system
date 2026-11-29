@@ -29,3 +29,18 @@ test('more than 120 calls a minute are limited', () => {
   assert.equal(rateLimited(7, now), true);
   assert.equal(rateLimited(7, now + 61_000), false);
 });
+
+test('a token works until it expires (a year), and a revoked one never', async () => {
+  const { migrate, pool } = await import('../../src/bridge/db.js');
+  const { createToken, authenticate, revokeToken } = await import('../../src/bridge/tokens.js');
+  await migrate();
+  const { id, token } = await createToken({ label: 't', sfUserId: '005000000000001AAA', sfUserName: 'בודק', bodies: false, createdBy: 'test' });
+  const ok = await authenticate({ authorization: `Bearer ${token}` });
+  assert.equal(ok.id, id);
+  assert.ok(new Date(ok.expires_at) > new Date(Date.now() + 360 * 86400_000));
+  await pool.query("UPDATE api_tokens SET expires_at = now() - interval '1 minute' WHERE id=$1", [id]);
+  assert.equal(await authenticate({ authorization: `Bearer ${token}` }), null);
+  const other = await createToken({ label: 't2', sfUserId: '005000000000001AAA', sfUserName: 'בודק', bodies: false, createdBy: 'test' });
+  await revokeToken(other.id, 'test');
+  assert.equal(await authenticate({ authorization: `Bearer ${other.token}` }), null);
+});

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.SESSION_KEY ||= 'test-session-key-0123456789abcdef0123456789';
-const { migrate } = await import('../src/db.js');
+const { migrate, pool } = await import('../src/db.js');
 const petition = await import('../src/petition.js');
 const { petitionDoc, docText } = await import('../src/template.js');
 await migrate();
@@ -43,4 +43,17 @@ test("an admin sees everyone's runs; others only their own", async () => {
   assert.ok((await petition.runs('005ADMIN', 20, { all: true })).some((r) => r.id === id && r.user === '005OCTOPUS'));
   assert.ok(!(await petition.runs('005ADMIN')).some((r) => r.id === id));
   assert.match((await petition.run('005ADMIN', id, { all: true })).text, /עתירה מנהלית/);
+});
+
+test('a run is kept encrypted at rest and old runs are removed', async () => {
+  const id = await petition.saveRun('005USER1', DRAFT);
+  const { rows: [raw] } = await pool.query('SELECT stages, text, doc FROM petition_runs WHERE id=$1', [id]);
+  for (const v of Object.values(raw)) {
+    assert.match(v, /^enc:v1\./);
+    assert.ok(!v.includes('הפרומפט'));
+  }
+  assert.match((await petition.run('005USER1', id)).text, /עתירה מנהלית/);
+  await pool.query("UPDATE petition_runs SET updated_at = now() - interval '181 days' WHERE id=$1", [id]);
+  await petition.cleanup();
+  await assert.rejects(petition.run('005USER1', id), petition.NotFoundRun);
 });

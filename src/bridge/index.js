@@ -154,7 +154,7 @@ async function adminHome(notice = '') {
   const rows = tokens.map((t) => `<tr class="${t.revoked_at ? 'muted' : ''}">
 <td>${esc(t.label)}</td><td>${esc(t.sf_user_name)}<br><span class="muted" dir="ltr">${esc(t.sf_user_id)}</span></td>
 <td><code>${esc(t.token_prefix)}…</code></td><td>${t.bodies ? 'מטא-דאטה + תוכן מיילים ובקשות' : 'מטא-דאטה בלבד'}</td>
-<td>${esc(fmt(t.created_at))}<br><span class="muted">${esc(t.created_by)}</span></td><td>${esc(fmt(t.last_used_at)) || '<span class="muted">טרם</span>'}</td><td>${t.calls_7d}</td>
+<td>${esc(fmt(t.created_at))}<br><span class="muted">${esc(t.created_by)}</span>${t.expires_at ? `<br><span class="muted">בתוקף עד ${esc(fmt(t.expires_at))}</span>` : ''}</td><td>${esc(fmt(t.last_used_at)) || '<span class="muted">טרם</span>'}</td><td>${t.calls_7d}</td>
 <td>${t.revoked_at ? `בוטל ${esc(fmt(t.revoked_at))}` : `<form method="post" action="${B}/admin/revoke" onsubmit="return confirm('לבטל את הטוקן? החיבור שמשתמש בו יפסיק לעבוד מיד.')">
 <input type="hidden" name="id" value="${t.id}"><button class="danger">ביטול</button></form>`}</td></tr>`).join('');
   return page('טוקנים', `${notice}

@@ -42,7 +42,7 @@ export async function connectView() {
       <div data-shown></div>
       <div class="list">${it.tokens.length ? it.tokens.map((t) => h`<div class="row split" data-bt="${t.id}">
         <div class="grow"><div class="l1"><span class="who">${t.label}</span><span class="tag grey ltr">${t.token_prefix}…</span><span class="tag grey">${t.bodies ? 'כולל תוכן' : 'פרטים בלבד'}</span></div>
-          <div class="l3"><span>נוצר ${fullWhen(t.created_at)}</span><span>שימוש אחרון ${t.last_used_at ? fullWhen(t.last_used_at) : 'טרם'}</span><span>${t.calls_7d} קריאות ב-7 ימים</span></div></div>
+          <div class="l3"><span>נוצר ${fullWhen(t.created_at)}</span>${t.expires_at ? h`<span>בתוקף עד ${fullWhen(t.expires_at)}</span>` : ''}<span>שימוש אחרון ${t.last_used_at ? fullWhen(t.last_used_at) : 'טרם'}</span><span>${t.calls_7d} קריאות ב-7 ימים</span></div></div>
         <button class="ghost" data-brevoke>ביטול</button></div>`) : h`<div class="empty">אין טוקנים</div>`}</div>
     </div>
     <h2>חיבורים פעילים (${d.grants.length})</h2>

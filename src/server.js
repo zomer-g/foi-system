@@ -35,6 +35,7 @@ const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const HELP = fileURLToPath(new URL('../help/', import.meta.url));
 const COOKIE = '__Host-foi';
 const SESSION_IDLE_DAYS = 30;
+const API_TOKEN_DAYS = 365;
 const DEV = process.env.DEV_SF_ACCESS_TOKEN && process.env.NODE_ENV !== 'production';
 
 const SECURITY = {
@@ -93,8 +94,10 @@ async function readBody(req, limit) {
 
 let lastSeenWrites = new Map();
 async function loadSession(idHash, web) {
+  // an API token (foi_…) also ends a year after it was made, however often it is used; MCP grants rotate on refresh
   const { rows: [s] } = await pool.query(`SELECT * FROM sessions WHERE id_hash=$1 AND ${web ? "kind = 'web'" : "kind <> 'web'"}
-    AND last_seen_at > now() - interval '${SESSION_IDLE_DAYS} days'`, [idHash]);
+    AND last_seen_at > now() - interval '${SESSION_IDLE_DAYS} days'
+    AND (kind <> 'api' OR created_at > now() - interval '${API_TOKEN_DAYS} days')`, [idHash]);
   if (!s) return null;
   if (Date.now() - (lastSeenWrites.get(idHash) || 0) > 5 * 60_000) {
     if (lastSeenWrites.size > 5000) lastSeenWrites = new Map(); // only throttles a write: forgetting is harmless
@@ -731,6 +734,10 @@ await migrate();
 await bridge.start().catch((e) => console.error('[bridge] start failed:', e.message));
 await sync.start().catch((e) => console.error('[sync] start failed:', e.message));
 push.start();
+// old petition runs and approval requests (petition.cleanup): now, then daily
+const tidy = () => petition.cleanup().catch((e) => console.error('[petition] cleanup', e.message));
+tidy();
+setInterval(tidy, 24 * 3600_000).unref();
 server.listen(PORT, DEV ? '127.0.0.1' : '0.0.0.0', () => console.log(`[server] listening on ${PORT}${DEV ? ' (dev login enabled, localhost only)' : ''}`));
 
 // A redeploy stops this process with SIGTERM: stop taking requests, let the open ones finish (a send to Apex, an

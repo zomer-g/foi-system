@@ -60,7 +60,7 @@ sharing, and Salesforce's own audit fields). The server stores only sessions and
 | `src/crypto.js` | AES-256-GCM for refresh tokens (`SESSION_KEY`), PKCE, ids |
 | `public/help.js`, `help/` | "מדריך" (`#/help`, `#/help/<section>`, third nav item): every feature explained with screenshots. The screenshots show real htl3 data, so they are not in git: an admin uploads them on `#/admin/ai` ("צילומי המדריך", table `help_images`), and `/help-img/<name>.jpg` serves them only with a web session (locally from `help/`, gitignored). Retake them with playwright-core against the local dev session (mobile 390px, DPR 2, JPEG 70) when screens change |
 | `public/` | the PWA, no build step (ES modules): `lib.js` (html escaping, api, formatting, sheets, link sheet), `app.js` (shell, router, generic workspace, case view, compose, search, authority/contact pages), `foi.js` (the FOI module), `pwa.js` (worker registration, update banner, install button, offline bar), `share.js` (share target picker), `app.css`, `manifest.webmanifest`, `offline.html`/`offline.js`, `screens/` (blurred store screenshots), `sw.js` (shell only, never data; bump `SHELL` when the file list changes; `test/pwa.test.js` fails if a public file is missing from it) |
-| `src/bridge/` | HTL bridge: read-only REST API for Instinct at `/bridge/api/v1` (docs `docs/bridge-api.md`, served at `/bridge/docs`), token admin at `/bridge/admin`. Salesforce as the read-only integration user (`SF_RO_*`); tokens are HMACs keyed by `TOKEN_PEPPER`. Postgres schema `bridge` |
+| `src/bridge/` | HTL bridge: read-only REST API for Instinct at `/bridge/api/v1` (docs `docs/bridge-api.md`, served at `/bridge/docs`), token admin at `/bridge/admin`. Salesforce as the read-only integration user (`SF_RO_*`); tokens are HMACs keyed by `TOKEN_PEPPER`, valid a year (`expires_at`) and refused once their Salesforce user is inactive. Postgres schema `bridge` |
 | `src/sync/` | commissioners sync: the gov.il commissioners file (https://www.gov.il/he/pages/list_of_authorities), loaded by hand at `/sync/admin` (upload the xlsx or paste its link; dry run → review/conflicts → live run, no schedule since 28.11.2026), into Account/Contact (`docs/commissioners-sync.md`), and `POST /sync/odata/upload` for Apex (`HtlOdataSend`). As the read-write integration user (`SF_RW_*`), `ODATA_API_KEY`. Postgres schema `sync` |
 | `/skills` | public download page of the Claude skills, files from `tools/claude-skills/site` and `dist` |
 | `salesforce/workspace` | Apex REST `HtlWorkspaceApi` + test, permission set `HTL_Workspace`; `eca/` External Client App `FOI_Zomerg` (metadata format) |
@@ -112,7 +112,7 @@ every bridge token). Optional: `ODATA_URL`, `SYNC_MIN_ROWS`. Both admin areas us
 sign-in and `ADMIN_USERNAMES`, not xhostd SSO. `OUR_ADDRESSES` (plain): the org's personal Gmail mailboxes, comma-separated, that `petition.ours()` treats as ours (kept out of the public code).
 
 **Env on xhostd app `foi`:** `SF_CLIENT_ID` (plain), `NODE_ENV=production`, `SESSION_KEY` (generated secret; rotating it signs
-everyone out), `SF_CLIENT_SECRET` (secret, from Setup → External Client App Manager → FOI-zomerg → Consumer Key and Secret).
+everyone out and makes saved petition runs unreadable), `SF_CLIENT_SECRET` (secret, from Setup → External Client App Manager → FOI-zomerg → Consumer Key and Secret).
 `VAPID_PRIVATE_KEY` (generated secret; rotating it invalidates every phone subscription). `FOI_GUIDE_TOKEN` (generated secret,
 5.11.2026; the same value sits in xhostd app `z-g-website` as `FOI_GUIDE_SHARED_TOKENS=foi-zomerg=<token>`). `OAUTH_REDIRECT_HOSTS` (plain, optional, comma-separated): hosts besides claude.ai / claude.com / localhost that an MCP client may register as its OAuth redirect (registration is open, so the list is what stops a phishing client). `ADMIN_USERNAMES` (plain, optional;
 Salesforce usernames that see "ניהול"; default zomerg@gmail.com). AI provider keys are not env: an admin enters them on
@@ -273,7 +273,7 @@ Draft (`POST /api/case/:id/petition` → job, `GET /api/petition/:job`): guide m
 and refer to rulings only by id; **off unless an admin turns it on** at `#/admin/ai`: the draft is the record's facts
 and the guide's tests as they are, with the application left to fill in; the app renders the citations verbatim from the guide and flags any other citation-shaped
 text. Output: an editable RTL document, print/PDF, or Word (.doc HTML). Nothing is filed or sent.
-Saved runs open at `#/petition-run/:id` (also from MCP): edit in place and save, revise by comments, mark final (annexes
+Saved runs (`petition_runs`: stages, text and doc AES-GCM with `SESSION_KEY`; drafts and unfinished builds kept 180 days from their last change, final ones two years, `petition.cleanup` daily) open at `#/petition-run/:id` (also from MCP): edit in place and save, revise by comments, mark final (annexes
 numbered by first mention, every "נספח X'" rewritten, `{נספח: title}` in the text adds an annex), then the annex card: title
 and source per annex (mail or file from the case, a new upload), and the annex PDF. Routes `/api/petition-runs/:id` (GET,
 `/doc` PUT, `/edit`, `/final`, `/annexes` PUT, `/annexes.pdf`, `/revise`). The document follows the user's

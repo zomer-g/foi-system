@@ -17,6 +17,24 @@ import { petitionDoc, docText } from './template.js';
 import { applyEdits, bodyText, renumber, hebNum } from './petdoc.js';
 import * as annexLib from './annexes.js';
 import { pool } from './db.js';
+import { encrypt, decrypt } from './crypto.js';
+
+// A run holds case content (mail bodies in the prompts, the facts in the text): its stages, text and document are kept
+// AES-GCM with SESSION_KEY (rotating it loses saved runs, as it loses the AI keys). Rows from before stay readable.
+const SEALED = 'enc:';
+const seal = (v) => (v == null ? v : SEALED + encrypt(String(v)));
+const unseal = (v) => (typeof v === 'string' && v.startsWith(SEALED) ? decrypt(v.slice(SEALED.length)) : v);
+const openRow = (r) => (r ? { ...r, stages: unseal(r.stages), text: unseal(r.text), doc: unseal(r.doc) } : r);
+
+// Kept: drafts and builds that never finished for 180 days from their last change, final petitions for two years;
+// approval requests for 30 days. Run at start and daily (server.js).
+export async function cleanup() {
+  const a = await pool.query(`DELETE FROM petition_runs WHERE (status <> 'final' AND COALESCE(updated_at, created_at) < now() - interval '180 days')
+    OR (status = 'final' AND COALESCE(updated_at, created_at) < now() - interval '730 days')`);
+  await pool.query("DELETE FROM mcp_approvals WHERE created_at < now() - interval '30 days'");
+  const n = a.rowCount ?? a.affectedRows ?? 0;
+  if (n) console.log(`[petition] removed ${n} old runs`);
+}
 import { findSections, decisionEmails, readDecisions, partial, lastDecision, forPage, balanceIn } from './decisions.js';
 
 // ---------- the record ----------
@@ -443,7 +461,7 @@ export async function saveRun(userId, out, opts = null, id = randomUUID()) {
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'draft')
     ON CONFLICT (id) DO UPDATE SET case_number=$4, kind=$5, model=$6, stages=$7, text=$8, warnings=$9, doc=$10, opts=$11, status='draft', updated_at=now()`,
   [id, userId, out.caseId, out.caseNumber, out.kind, out.model || null,
-    JSON.stringify(out.stages || []), docText(out.doc), JSON.stringify(out.warnings || []), JSON.stringify(out.doc), optsJson(out, opts)]);
+    seal(JSON.stringify(out.stages || [])), seal(docText(out.doc)), JSON.stringify(out.warnings || []), seal(JSON.stringify(out.doc)), optsJson(out, opts)]);
   return id;
 }
 
@@ -455,7 +473,7 @@ async function startRow(id, userId, caseId, opts) {
 }
 async function flushRow(id, job, status = null) {
   await pool.query('UPDATE petition_runs SET stages=$2, status=COALESCE($3, status), updated_at=now() WHERE id=$1 AND status=$4',
-    [id, JSON.stringify(job.stages || []), status, 'building']);
+    [id, seal(JSON.stringify(job.stages || [])), status, 'building']);
 }
 
 // A build: it runs as a job (minutes) and is saved as a run when done. Shared by the app and MCP.
@@ -498,7 +516,7 @@ async function row(userId, id, all) {
     ? await pool.query('SELECT * FROM petition_runs WHERE id=$1', [String(id)])
     : await pool.query('SELECT * FROM petition_runs WHERE id=$1 AND sf_user_id=$2', [String(id), userId]);
   if (!rows[0]) throw new NotFoundRun('הריצה לא נמצאה');
-  return rows[0];
+  return openRow(rows[0]);
 }
 const docOf = (r) => {
   const doc = JSON.parse(r.doc || 'null');
@@ -513,7 +531,7 @@ export class BadRun extends Error {}
 
 async function saveDoc(id, doc, status) {
   await pool.query('UPDATE petition_runs SET doc=$2, text=$3, status=COALESCE($4, status), updated_at=now() WHERE id=$1',
-    [id, JSON.stringify(doc), docText(doc), status || null]);
+    [id, seal(JSON.stringify(doc)), seal(docText(doc)), status || null]);
 }
 
 // The user's edited document from the app (it parses the page back into blocks): a draft again until marked final
@@ -592,7 +610,7 @@ export async function runs(userId, limit = 20, { all = false } = {}) {
     ? await pool.query('SELECT id, sf_user_id, case_id, case_number, kind, model, stages, created_at FROM petition_runs ORDER BY created_at DESC LIMIT $1', [n])
     : await pool.query(`SELECT id, sf_user_id, case_id, case_number, kind, model, stages, created_at FROM petition_runs
     WHERE sf_user_id=$1 ORDER BY created_at DESC LIMIT $2`, [userId, n]);
-  return rows.map((r) => ({ id: r.id, user: r.sf_user_id, caseId: r.case_id, caseNumber: r.case_number, kind: r.kind, model: r.model, createdAt: r.created_at,
+  return rows.map(openRow).map((r) => ({ id: r.id, user: r.sf_user_id, caseId: r.case_id, caseNumber: r.case_number, kind: r.kind, model: r.model, createdAt: r.created_at,
     stages: JSON.parse(r.stages).map((s) => `${s.key}=${s.status}${s.error ? ` (${s.error.slice(0, 80)})` : ''}`),
     spend: cost.total(JSON.parse(r.stages)) }));
 }

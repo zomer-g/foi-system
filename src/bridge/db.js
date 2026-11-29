@@ -34,5 +34,8 @@ export async function migrate() {
     );
     CREATE INDEX IF NOT EXISTS api_calls_at ON api_calls(at DESC);
     CREATE INDEX IF NOT EXISTS api_calls_token ON api_calls(token_id, at DESC);
+    -- a token lasts a year (TOKEN_DAYS in tokens.js); those issued before this column get a year from now
+    ALTER TABLE api_tokens ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+    UPDATE api_tokens SET expires_at = now() + interval '365 days' WHERE expires_at IS NULL AND revoked_at IS NULL;
   `);
 }

@@ -28,11 +28,14 @@ export function tokenFromHeaders(headers) {
   return TOKEN_RE.test(t) ? t : null;
 }
 
+// a token stops a year after it was issued: a new one is issued from the same page
+export const TOKEN_DAYS = 365;
+
 export async function createToken({ label, sfUserId, sfUserName, bodies, createdBy }) {
   const token = newToken();
   const { rows: [row] } = await pool.query(
-    `INSERT INTO api_tokens(label, sf_user_id, sf_user_name, token_hash, token_prefix, bodies, created_by)
-     VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+    `INSERT INTO api_tokens(label, sf_user_id, sf_user_name, token_hash, token_prefix, bodies, created_by, expires_at)
+     VALUES($1,$2,$3,$4,$5,$6,$7, now() + interval '${TOKEN_DAYS} days') RETURNING id`,
     [label, sfUserId, sfUserName, hashToken(token), token.slice(0, PREFIX.length + 6), Boolean(bodies), createdBy],
   );
   return { id: row.id, token };
@@ -44,9 +47,9 @@ export async function revokeToken(id, by) {
 
 // Self-service (the app's "API ו-MCP" page): a user sees and revokes only the tokens of their own Salesforce user.
 export async function listUserTokens(sfUserId) {
-  const { rows } = await pool.query(`SELECT t.id, t.label, t.token_prefix, t.bodies, t.created_at, t.last_used_at,
+  const { rows } = await pool.query(`SELECT t.id, t.label, t.token_prefix, t.bodies, t.created_at, t.last_used_at, t.expires_at,
     (SELECT count(*)::int FROM api_calls c WHERE c.token_id=t.id AND c.at > now() - interval '7 days') AS calls_7d
-    FROM api_tokens t WHERE t.sf_user_id=$1 AND t.revoked_at IS NULL ORDER BY t.created_at DESC`, [sfUserId]);
+    FROM api_tokens t WHERE t.sf_user_id=$1 AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now()) ORDER BY t.created_at DESC`, [sfUserId]);
   return rows;
 }
 
@@ -65,7 +68,7 @@ export async function listTokens() {
 export async function authenticate(headers) {
   const token = tokenFromHeaders(headers);
   if (!token) return null;
-  const { rows: [row] } = await pool.query('SELECT * FROM api_tokens WHERE token_hash=$1 AND revoked_at IS NULL', [hashToken(token)]);
+  const { rows: [row] } = await pool.query('SELECT * FROM api_tokens WHERE token_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())', [hashToken(token)]);
   if (!row) return null;
   pool.query('UPDATE api_tokens SET last_used_at=now() WHERE id=$1', [row.id]).catch(() => {});
   return row;
