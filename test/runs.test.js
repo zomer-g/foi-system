@@ -57,3 +57,12 @@ test('a run is kept encrypted at rest and old runs are removed', async () => {
   await petition.cleanup();
   await assert.rejects(petition.run('005USER1', id), petition.NotFoundRun);
 });
+
+test("an admin opens another user's run only when Salesforce shows the admin its case", async () => {
+  const id = await petition.saveRun('005OTHER', DRAFT);
+  const admin = { sf_user_id: '005ADMIN' };
+  const sees = (n) => ({ query: async () => (n ? [{ Id: '500A' }] : []) });
+  assert.equal(await petition.adminAll(admin, sees(0), id, true), false);
+  assert.equal(await petition.adminAll(admin, sees(1), id, false), false);
+  assert.equal(await petition.adminAll({ sf_user_id: '005OTHER' }, sees(1), id, true), false);
+});

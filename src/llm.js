@@ -6,8 +6,16 @@ export const CLAUDE_MODEL = 'claude-opus-5-5';
 // Gemini's response schema is an OpenAPI subset without additionalProperties
 const geminiSchema = (s) => JSON.parse(JSON.stringify(s, (k, v) => (k === 'additionalProperties' ? undefined : v)));
 
+// The provider gets the case as text, but a petition needs no one's email address or phone number: they are replaced
+// before the call (people's names stay, the petition names the parties). Court file numbers (56708-12-22), dates and
+// reference numbers don't match the phone pattern: an Israeli number starts with 0 or +972 and has 9-10 digits.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const PHONE = /(?<![\d/.-])(?:\+972[-\s]?|0)(?:5\d|[2-489]|7\d)[-\s]?\d{3}[-\s]?\d{4}(?!\d|[/.-]\d)/g;
+export const redact = (text) => String(text ?? '').replace(EMAIL, '[כתובת דוא"ל]').replace(PHONE, '[מספר טלפון]');
+
 // drafter: { provider: 'anthropic' | 'gemini', key, model }; returns { json, model, usage: { input, output, thinking } }
-export async function ask(drafter, { system, prompt, schema, effort = 'high', maxTokens = 32000 }, { fetchImpl = fetch, client = null, timeoutMs = 240_000 } = {}) {
+export async function ask(drafter, { system, prompt: raw, schema, effort = 'high', maxTokens = 32000 }, { fetchImpl = fetch, client = null, timeoutMs = 240_000 } = {}) {
+  const prompt = redact(raw);
   if (drafter.provider === 'gemini') return retry(() => askGemini(drafter, { system, prompt, schema, effort, maxTokens }, fetchImpl, timeoutMs));
   return askClaude(drafter, { system, prompt, schema, effort, maxTokens }, client);
 }

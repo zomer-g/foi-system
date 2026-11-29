@@ -510,6 +510,17 @@ export async function revise(s, sf, data, runId, comments, { all = false } = {})
   return await launch(s, sf, data, r.case_id, { ...opts, use: opts.use?.length ? opts.use : relevance, revise: { previous, comments: String(comments).slice(0, 8000) } });
 }
 
+// An admin reviews every user's runs, but a run's content is case content: another user's run opens for an admin only
+// when Salesforce lets the admin see its case. → the `all` flag for the calls below.
+export async function adminAll(s, sf, runId, isAdmin) {
+  if (!isAdmin) return false;
+  const { rows: [r] } = await pool.query('SELECT sf_user_id, case_id FROM petition_runs WHERE id=$1', [String(runId || '')]);
+  if (!r || r.sf_user_id === s.sf_user_id) return false;
+  if (!/^[a-zA-Z0-9]{15,18}$/.test(r.case_id || '')) return false;
+  const seen = await sf.query(`SELECT Id FROM Case WHERE Id = '${r.case_id}'`, 1);
+  return seen.length > 0;
+}
+
 // a run to read or change: the owner's, or any for an admin
 async function row(userId, id, all) {
   const { rows } = all

@@ -95,7 +95,7 @@ const TOOLS = [
     run: (a, { s }) => petition.runs(s.sf_user_id, a.limit, { all: ai.isAdmin(s) }) },
   { name: 'petition_run', title: 'ריצת מחולל עתירה', description: 'One petition build of mine: the petition text as generated, its warnings, and each pipeline stage (chronology, claims, balance, guide, relevance, legal, balanceArgument) with its output; with prompts: true also what each AI stage was sent.',
     inputSchema: obj({ run_id: str('id from petition_runs'), prompts: { type: 'boolean', description: "include each AI stage's prompt (long)" } }, ['run_id']), annotations: READ,
-    run: (a, { s }) => petition.run(s.sf_user_id, a.run_id, { prompts: !!a.prompts, all: ai.isAdmin(s) }) },
+    run: async (a, { s, sf }) => petition.run(s.sf_user_id, a.run_id, { prompts: !!a.prompts, all: await petition.adminAll(s, sf, a.run_id, ai.isAdmin(s)) }) },
   // the petition generator end to end: build, follow, revise, edit by hand, mark final, annexes. Nothing is filed or sent.
   { name: 'petition_generate', title: 'בניית עתירה', description: 'Start the petition generator on a request (the root case). It runs for a few minutes in the background; follow it with petition_status. kind: no-answer | refusal | partial (default: what the record suggests). sections: refusal grounds like "9(ב)(4)". court: telaviv | jerusalem | haifa | beersheva | center | nazareth. Nothing is filed or sent.',
     inputSchema: obj({ case_id: ID('request (root case)'), kind: { type: 'string', enum: ['no-answer', 'refusal', 'partial'] }, sections: { type: 'array', items: { type: 'string' } },
@@ -122,21 +122,21 @@ const TOOLS = [
     inputSchema: obj({ run_id: str('id from petition_runs or petition_status'), comments: str('what to change, in Hebrew'), save_guidance: { type: 'boolean' } }, ['run_id', 'comments']),
     annotations: WRITE, write: true,
     run: async (a, ctx) => {
-      const all = ai.isAdmin(ctx.s);
-      if (a.save_guidance && all) await settings.addGuidance(a.comments, ctx.s.username);
+      const all = await petition.adminAll(ctx.s, ctx.sf, a.run_id, ai.isAdmin(ctx.s));
+      if (a.save_guidance && ai.isAdmin(ctx.s)) await settings.addGuidance(a.comments, ctx.s.username);
       return { job_id: await petition.revise(ctx.s, ctx.sf, data, a.run_id, a.comments, { all }), next: 'petition_status with this job_id' };
     } },
   { name: 'petition_edit', title: 'עריכת נוסח העתירה', description: 'Edit a saved petition\'s text directly, without the model. Paragraph numbers are those of petition_run\'s body (before these edits). ops: {op:"replace", n, text}; {op:"insert_after", n, text, kind?: "p"|"sub"|"h"} (n=0: before the first paragraph); {op:"delete", n}; {op:"replace_text", from, to} (everywhere, cover included). Text markup: **bold** for case names, [[...]] for a place to fill in. An annex is referred to as "נספח א\'"; to add a new annex write {נספח: its title} where it is mentioned (numbered on petition_finalize). Returns the new body. An edit makes a final petition a draft again.',
     inputSchema: obj({ run_id: str('id of the run'), edits: { type: 'array', items: { type: 'object' } } }, ['run_id', 'edits']),
     annotations: WRITE, write: true,
-    run: (a, ctx) => petition.edit(ctx.s.sf_user_id, a.run_id, Array.isArray(a.edits) ? a.edits.slice(0, 200) : [], { all: ai.isAdmin(ctx.s) }) },
+    run: async (a, ctx) => petition.edit(ctx.s.sf_user_id, a.run_id, Array.isArray(a.edits) ? a.edits.slice(0, 200) : [], { all: await petition.adminAll(ctx.s, ctx.sf, a.run_id, ai.isAdmin(ctx.s)) }) },
   { name: 'petition_finalize', title: 'סימון העתירה כסופית', description: 'Mark a petition final once the user approved its text: annexes are numbered by the order they are first mentioned, every reference in the text is rewritten to match, and each {נספח: title} becomes an annex. Returns the annex list (with each one\'s source) and warnings (an annex never mentioned, an annex with no document). Then the annex PDF can be made in the app (open link) or its sources set with petition_annexes.',
     inputSchema: obj({ run_id: str('id of the run') }, ['run_id']), annotations: WRITE, write: true,
-    run: async (a, ctx) => ({ ...(await petition.finalize(ctx.s.sf_user_id, a.run_id, { all: ai.isAdmin(ctx.s) })), open: `${ctx.origin}/#/petition-run/${a.run_id}` }) },
+    run: async (a, ctx) => ({ ...(await petition.finalize(ctx.s.sf_user_id, a.run_id, { all: await petition.adminAll(ctx.s, ctx.sf, a.run_id, ai.isAdmin(ctx.s)) })), open: `${ctx.origin}/#/petition-run/${a.run_id}` }) },
   { name: 'petition_annexes', title: 'נספחי העתירה', description: 'Set the annexes of a saved petition: titles and where each one\'s document comes from. source.type: request (the request\'s own file or text), correspondence (all the request family\'s mail but the mails that are annexes of their own), email (emailId: one mail and its attachments, as from get_case), file (kind: cv|att, fileId: a ContentVersion or Attachment id, name), none. Each item: {id (from petition_finalize) or a new one with title, title?, source?, remove?}. Without annexes: lists them. The PDF itself (list page, cover page per annex, contents, page numbers) is downloaded in the app at the open link.',
     inputSchema: obj({ run_id: str('id of the run'), annexes: { type: 'array', items: { type: 'object' } } }, ['run_id']), annotations: WRITE, write: true,
     run: async (a, ctx) => {
-      const all = ai.isAdmin(ctx.s);
+      const all = await petition.adminAll(ctx.s, ctx.sf, a.run_id, ai.isAdmin(ctx.s));
       const out = Array.isArray(a.annexes) && a.annexes.length
         ? await petition.setAnnexes(ctx.s.sf_user_id, a.run_id, a.annexes.slice(0, 60), { all })
         : await petition.run(ctx.s.sf_user_id, a.run_id, { all }).then((r) => ({ id: r.id, status: r.status, annexes: r.annexes }));

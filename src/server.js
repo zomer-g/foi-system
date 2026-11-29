@@ -499,7 +499,7 @@ async function api(req, res, p, url) {
     if (req.method === 'GET' && p === '/api/petition-runs') return json(res, 200, { runs: await petition.runs(s.sf_user_id, q.limit, { all: ai.isAdmin(s) }) });
     if ((m = /^\/api\/petition-runs\/([\w-]+)(?:\/(doc|edit|final|annexes|annexes\.pdf|revise))?$/.exec(p))) {
       const [, runId, what] = m;
-      const all = ai.isAdmin(s);
+      const all = await petition.adminAll(s, sf, runId, ai.isAdmin(s));
       try {
         if (req.method === 'GET' && !what) return json(res, 200, await petition.run(s.sf_user_id, runId, { prompts: q.prompts === '1', all, doc: q.doc === '1' }));
         if (req.method === 'GET' && what === 'annexes.pdf') {
@@ -519,7 +519,7 @@ async function api(req, res, p, url) {
           else if (req.method === 'POST' && what === 'revise') {
             const comments = String(body.comments || '').trim();
             if (!comments) return json(res, 400, { error: 'לא נכתבו הערות' });
-            if (body.saveGuidance && all) await settings.addGuidance(comments, s.username);
+            if (body.saveGuidance && ai.isAdmin(s)) await settings.addGuidance(comments, s.username);
             out = { job: await petition.revise(s, sf, data, runId, comments, { all }) };
           }
           if (out) {

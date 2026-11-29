@@ -184,3 +184,13 @@ test('no answer with replies: the replies are not called a decision, the legal s
   assert.equal(r.body.answered, true);
   assert.deepEqual(r.body.items, [{ item: 'רשימת המאגרים', delivered: 'none', note: '' }]);
 });
+
+test('the AI provider gets no email addresses or phone numbers; file numbers and dates stay', async () => {
+  const { redact } = await import('../src/llm.js');
+  const t = redact('כתבו ל-foi@justice.gov.il או 02-6466666, נייד 052-1234567 / +972 54 123 4567. עת"מ 56708-12-22 מיום 19.12.2021, אסמכתא 2024-0012345, תיק 38150.');
+  assert.ok(!/@|6466666|1234567|123 4567/.test(t));
+  assert.match(t, /56708-12-22/);
+  assert.match(t, /19\.12\.2021/);
+  assert.match(t, /2024-0012345/);
+  assert.match(t, /38150/);
+});
