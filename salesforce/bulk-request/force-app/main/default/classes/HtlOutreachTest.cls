@@ -10,6 +10,8 @@ private class HtlOutreachTest {
             new Contact(LastName = 'ממונה', Email = 'foi@ministry.example.gov.il', AccountId = ministry.Id, Title = 'ממונה על חוק חופש המידע'),
             new Contact(LastName = 'פניות ציבור', Email = 'Service@Ministry.example.gov.il', AccountId = ministry.Id, HTL_Contact_Role__c = 'פניות ציבור'),
             new Contact(LastName = 'לשעבר', Email = 'old@ministry.example.gov.il', AccountId = ministry.Id, FoiCommissioner__c = true),
+            new Contact(LastName = 'ממונה קודם', Email = 'former@ministry.example.gov.il', AccountId = ministry.Id,
+                        Title = 'ממונה על חוק חופש המידע', HTL_Contact_Role__c = 'ממונה לשעבר'),
             new Contact(LastName = 'ממונה', Email = 'foi@city.example.org', AccountId = city.Id)
         };
     }
@@ -52,6 +54,8 @@ private class HtlOutreachTest {
         System.assertEquals(new List<String>{ 'foi@city.example.org' }, com.get(acc('עיריית בדיקה')).emails);
         Map<Id, HtlBulkRecipients.Recipient> everyone = HtlContactRoles.forAccounts(ids, HtlContactRoles.ALL);
         System.assertEquals(2, everyone.get(acc('משרד הבדיקות')).emails.size(), 'not the former commissioner');
+        System.assert(!HtlContactRoles.forAccounts(ids, HtlContactRoles.FORMER).containsKey(acc('משרד הבדיקות')), 'a former commissioner is never a recipient');
+        System.assert([SELECT FoiCommissioner__c FROM Contact WHERE Email = 'former@ministry.example.gov.il'].FoiCommissioner__c);
     }
 
     @IsTest

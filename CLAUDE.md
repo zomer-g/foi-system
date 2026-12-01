@@ -102,7 +102,12 @@ deploy, then `System.schedule('HTL deadline check (daily 07:00)', '0 0 7 * * ?',
 **Contact roles** (`Contact.HTL_Contact_Role__c`, permission set `HTL_Contact_Role`, assigned to every human user): ממונה על
 חופש המידע, פניות ציבור, יחידה מקצועית, דוברות, אחר. A contact in a role other than the commissioner is set to
 `FoiCommissioner__c = true` by `HtlContactRoleTrigger`, so FOI requests never go to it, the commissioner sync leaves it
-alone and the mail classifier doesn't treat its mail as a commissioner's. Examples: פניות ציבור under המרכז למיפוי ישראל
+alone and the mail classifier doesn't treat its mail as a commissioner's. **Current vs former** (1.12.2026): every
+commissioner has a role. The current one is `ממונה על חופש המידע`. A replaced one is `ממונה לשעבר`, with
+`HTL_Commissioner_Until__c` (date) and `HTL_Replaced_By__c` (lookup to the new Contact); it stays on the Account and its
+Cases, and is never a recipient. The sync sets these on "replace" (`retireFields` in `src/sync/plan.js`).
+`data.isCommissioner` / `isFormerCommissioner` hold the rule for older contacts with no role (title "ממונה" and the
+checkbox). The 28.11 sync left 194 authorities with both; backfilled 1.12.2026 (backup `HTL/backups/commissioners-2026-12-01, outside the repo`). Examples: פניות ציבור under המרכז למיפוי ישראל
 (service@mapi.gov.il), יחידה מקצועית = היחידה הממשלתית לחופש המידע under משרד המשפטים (foiu@justice.gov.il).
 
 **Env for `src/bridge` and `src/sync`** (moved from their old xhostd apps, 28.11.2026): `SF_LOGIN_URL`, `SF_API_VERSION` (plain),

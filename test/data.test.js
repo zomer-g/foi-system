@@ -226,3 +226,15 @@ test('correspondence: an unsent draft falls back to its Description', async () =
   assert.equal(r.messages.length, 0);
   await assert.rejects(data.correspondence(sf, "x' OR Id != '"), /מזהה/);
 });
+
+test('current and former commissioners: the role decides, older contacts fall back to the title and the "NOT" checkbox', () => {
+  const T = 'ממונה על חוק חופש המידע';
+  assert.ok(data.isCommissioner({ HTL_Contact_Role__c: data.COMMISSIONER_ROLE, Title: T }));
+  assert.ok(!data.isCommissioner({ HTL_Contact_Role__c: data.FORMER_ROLE, Title: T, FoiCommissioner__c: true }));
+  assert.ok(data.isFormerCommissioner({ HTL_Contact_Role__c: data.FORMER_ROLE, Title: T, FoiCommissioner__c: true }));
+  assert.ok(data.isCommissioner({ Title: T, FoiCommissioner__c: false }));
+  assert.ok(!data.isCommissioner({ Title: T, FoiCommissioner__c: true }));
+  assert.ok(data.isFormerCommissioner({ Title: T, FoiCommissioner__c: true }));
+  assert.ok(!data.isCommissioner({ HTL_Contact_Role__c: 'פניות ציבור', Title: T }));
+  assert.ok(!data.isFormerCommissioner({ HTL_Contact_Role__c: 'פניות ציבור', Title: T, FoiCommissioner__c: true }));
+});

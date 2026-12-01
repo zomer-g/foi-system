@@ -98,7 +98,7 @@
                         <div key={p.id} class={p.rowClass}>
                             <a href={p.url} class="name">{p.name}</a>
                             <template lwc:if={p.active}><span class="badge badge_ok">ממונה</span></template>
-                            <template lwc:if={p.retired}><span class="badge badge_off">קודם</span></template>
+                            <template lwc:if={p.retired}><span class="badge badge_off">{p.retiredLabel}</span></template>
                             <template lwc:if={p.role}><span class="badge">{p.role}</span></template>
                             <template lwc:if={p.email}>
                                 <div class="line small">

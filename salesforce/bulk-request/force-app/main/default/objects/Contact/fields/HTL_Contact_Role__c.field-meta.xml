@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>HTL_Contact_Role__c</fullName>
     <externalId>false</externalId>
-    <inlineHelpText>התפקיד של איש הקשר ברשות. בקשות חופש מידע נשלחות רק לממונה (או לאיש קשר בלי תפקיד, כמו עד היום). פנייה כללית נשלחת לפי התפקיד שנבחר בה. הסנכרון החודשי של רשימת הממונים לא נוגע באנשי קשר בתפקיד אחר.</inlineHelpText>
+    <inlineHelpText>התפקיד של איש הקשר ברשות. בקשות חופש מידע נשלחות רק לממונה (או לאיש קשר בלי תפקיד, כמו עד היום). פנייה כללית נשלחת לפי התפקיד שנבחר בה. סנכרון רשימת הממונים לא נוגע באנשי קשר בתפקיד אחר. ממונה לשעבר: הממונה הקודם של הרשות (ראו סיום כהונה והוחלף על ידי).</inlineHelpText>
     <label>תפקיד איש הקשר</label>
     <required>false</required>
     <trackTrending>false</trackTrending>
@@ -15,6 +15,7 @@
             <value><fullName>פניות ציבור</fullName><default>false</default><label>פניות ציבור</label></value>
             <value><fullName>יחידה מקצועית</fullName><default>false</default><label>יחידה מקצועית</label></value>
             <value><fullName>דוברות</fullName><default>false</default><label>דוברות</label></value>
+            <value><fullName>ממונה לשעבר</fullName><default>false</default><label>ממונה לשעבר</label></value>
             <value><fullName>אחר</fullName><default>false</default><label>אחר</label></value>
         </valueSetDefinition>
     </valueSet>

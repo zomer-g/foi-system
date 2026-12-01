@@ -13,6 +13,14 @@ const DRAFT = 'טיוטה';
 const REQUEST_RTS = `('requestRT', 'HTL_Request')`;
 // Contact.HTL_Contact_Role__c: the FOI commissioner; other roles (פניות ציבור, יחידה מקצועית...) get general outreach only
 export const COMMISSIONER_ROLE = 'ממונה על חופש המידע';
+// the authority's previous commissioner (with HTL_Commissioner_Until__c and HTL_Replaced_By__c): kept, never a recipient
+export const FORMER_ROLE = 'ממונה לשעבר';
+// The current commissioner: the commissioner role, or (older contacts with no role) titled "ממונה" and not marked
+// FoiCommissioner__c, the checkbox that despite its name means NOT a commissioner.
+export const isCommissioner = (c) => (c.HTL_Contact_Role__c ? c.HTL_Contact_Role__c === COMMISSIONER_ROLE
+  : /ממונה/.test(c.Title || '') && c.FoiCommissioner__c !== true);
+export const isFormerCommissioner = (c) => c.HTL_Contact_Role__c === FORMER_ROLE
+  || (!c.HTL_Contact_Role__c && /ממונה/.test(c.Title || '') && c.FoiCommissioner__c === true);
 // record types of the generic case list; '' is every type
 export const CASE_TYPES = new Set(['', 'requestRT', 'HTL_Request', 'generalRT', 'TollatRT', 'AppealRT', 'none']);
 const BROKEN_ACCOUNT = 'The Octopus RA';
@@ -412,13 +420,13 @@ export async function createDraft(sf, { accountId, subject, text, contactId }) {
   const [[rt], [account], contacts] = await Promise.all([
     sf.query(`SELECT Id FROM RecordType WHERE SobjectType = 'Case' AND DeveloperName = 'requestRT' LIMIT 1`, 1),
     sf.query(`SELECT Id, Name FROM Account WHERE Id = '${accountId}' LIMIT 1`, 1),
-    sf.query(`SELECT Id, Name, Email, Title, HTL_Contact_Role__c FROM Contact WHERE AccountId = '${accountId}' AND Email != null`, 200),
+    sf.query(`SELECT Id, Name, Email, Title, HTL_Contact_Role__c, FoiCommissioner__c FROM Contact WHERE AccountId = '${accountId}' AND Email != null`, 200),
   ]);
   if (!account) throw new NotFound('הרשות לא נמצאה');
   let contact = contactId ? contacts.find((c) => c.Id === contactId) : null;
   if (contactId && !contact) throw new BadRequest('איש הקשר אינו של הרשות הזו או שאין לו מייל');
   if (!contact) {
-    const boss = contacts.filter((c) => (c.HTL_Contact_Role__c ? c.HTL_Contact_Role__c === COMMISSIONER_ROLE : /ממונה/.test(c.Title || '')));
+    const boss = contacts.filter(isCommissioner);
     contact = boss.length === 1 ? boss[0] : null;
   }
   const res = await sf.request('POST', '/sobjects/Case', {
@@ -534,7 +542,8 @@ export async function account(sf, accountId) {
   const [a] = await sf.query(`SELECT ${f.join(', ')} FROM Account WHERE Id = '${id(accountId)}'`, 1);
   if (!a) throw new NotFound('הרשות לא נמצאה או שאין הרשאה אליה');
   const caseF = await pick(sf, LIST_FIELDS);
-  const contactF = await pick(sf, ['Id', 'Name', 'Title', 'Email', 'Phone', 'MobilePhone', 'HTL_Contact_Role__c'], '', 'Contact');
+  const contactF = await pick(sf, ['Id', 'Name', 'Title', 'Email', 'Phone', 'MobilePhone', 'HTL_Contact_Role__c', 'FoiCommissioner__c',
+    'HTL_Commissioner_Until__c', 'HTL_Replaced_By__c'], '', 'Contact');
   const [contacts, children, requests, other] = await Promise.all([
     sf.query(`SELECT ${contactF.join(', ')} FROM Contact WHERE AccountId = '${a.Id}' ORDER BY Name LIMIT 100`, 100),
     sf.query(`SELECT Id, Name, Type FROM Account WHERE ParentId = '${a.Id}' ORDER BY Name LIMIT 200`, 200),
@@ -543,13 +552,18 @@ export async function account(sf, accountId) {
     sf.query(`SELECT ${caseF.join(', ')} FROM Case WHERE AccountId = '${a.Id}' AND ParentId = null
       AND (RecordTypeId = null OR RecordType.DeveloperName NOT IN ${REQUEST_RTS}) ORDER BY CreatedDate DESC LIMIT 50`, 50),
   ]);
-  // a commissioner is a contact in the commissioner role, or with no role and titled "ממונה" (the FoiCommissioner__c checkbox,
-  // despite its name, marks those who are NOT; a contact in another role, e.g. פניות ציבור, gets it automatically)
+  // current commissioners first; former ones (replaced by the commissioners list) are kept apart, newest first, with the
+  // date they left and who replaced them
+  const byId = new Map(contacts.map((c) => [c.Id, c]));
   for (const c of contacts) {
-    c.commissioner = c.HTL_Contact_Role__c ? c.HTL_Contact_Role__c === COMMISSIONER_ROLE : /ממונה/.test(c.Title || '');
+    c.commissioner = isCommissioner(c);
+    c.former = !c.commissioner && isFormerCommissioner(c);
+    if (c.former && c.HTL_Replaced_By__c) c.replacedBy = byId.get(c.HTL_Replaced_By__c)?.Name || null;
   }
-  contacts.sort((x, y) => Number(y.commissioner) - Number(x.commissioner));
-  return { account: a, contacts, children, requests, other, url: lightning(sf, 'Account', a.Id) };
+  const former = contacts.filter((c) => c.former)
+    .sort((x, y) => String(y.HTL_Commissioner_Until__c || '').localeCompare(String(x.HTL_Commissioner_Until__c || '')));
+  const current = contacts.filter((c) => !c.former).sort((x, y) => Number(y.commissioner) - Number(x.commissioner));
+  return { account: a, contacts: current, formerCommissioners: former, children, requests, other, url: lightning(sf, 'Account', a.Id) };
 }
 
 export async function contact(sf, contactId) {

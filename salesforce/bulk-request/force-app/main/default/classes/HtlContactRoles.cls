@@ -7,6 +7,8 @@
 public without sharing class HtlContactRoles {
 
     public static final String COMMISSIONER = 'ממונה על חופש המידע';
+    // הממונה הקודם של הרשות (עם HTL_Commissioner_Until__c ו-HTL_Replaced_By__c): לא נמען של שום פנייה
+    public static final String FORMER = 'ממונה לשעבר';
     public static final String ALL = 'all';
 
     public static void markNonCommissioners(List<Contact> contacts) {
@@ -25,6 +27,7 @@ public without sharing class HtlContactRoles {
 
     /**
      * נמעני פנייה כללית: אנשי הקשר בתפקיד role, או ALL = כל אנשי הקשר הפעילים (הממונה ובעלי תפקיד, בלי ממונים לשעבר).
+     * ממונה לשעבר אינו נמען בשום מקרה.
      * ממונה = תפקיד ממונה, או בלי תפקיד ולא מסומן "אינו ממונה" (כך נשמרו הממונים עד היום).
      */
     public static Map<Id, HtlBulkRecipients.Recipient> forAccounts(Set<Id> accountIds, String role) {
@@ -33,8 +36,8 @@ public without sharing class HtlContactRoles {
         for (Contact c : [SELECT Id, AccountId, Name, Email, HTL_Contact_Role__c, FoiCommissioner__c FROM Contact
                           WHERE AccountId IN :accountIds AND Email != null ORDER BY LastModifiedDate DESC]) {
             Boolean isFoi = c.HTL_Contact_Role__c == COMMISSIONER || (c.HTL_Contact_Role__c == null && !c.FoiCommissioner__c);
-            Boolean holder = c.HTL_Contact_Role__c != null && c.HTL_Contact_Role__c != COMMISSIONER;
-            Boolean match = role == ALL ? (isFoi || holder) : (role == COMMISSIONER ? isFoi : c.HTL_Contact_Role__c == role);
+            Boolean holder = c.HTL_Contact_Role__c != null && c.HTL_Contact_Role__c != COMMISSIONER && c.HTL_Contact_Role__c != FORMER;
+            Boolean match = role == ALL ? (isFoi || holder) : (role == COMMISSIONER ? isFoi : (role != FORMER && c.HTL_Contact_Role__c == role));
             if (!match) continue;
             if (!out.containsKey(c.AccountId)) {
                 out.put(c.AccountId, new HtlBulkRecipients.Recipient());

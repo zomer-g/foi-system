@@ -3,7 +3,7 @@
 
 import { pool, loadDecisions, getUpload } from './db.js';
 import { SalesforceClient, ACCOUNT_SOQL } from './sf.js';
-import { buildPlan, newContactFields } from './plan.js';
+import { buildPlan, newContactFields, retireFields } from './plan.js';
 
 let running = null;
 export const currentRun = () => running;
@@ -152,7 +152,8 @@ async function apply(sf, plan, log, runId) {
     });
   }
 
-  // 3. New commissioner Contacts on existing Accounts; on "replace", the previous ones are flagged as not commissioner.
+  // 3. New commissioner Contacts on existing Accounts; on "replace", the previous ones become former commissioners
+  // (retireFields: not a recipient, role ממונה לשעבר, end date, replaced by the new one). Nothing is deleted or unlinked.
   // An Account placed under its source authority keeps no commissioner of its own: its previous ones are retired directly.
   const retire = plan.contactRetires.flatMap((c) => c.retire.map((r) => ({ c, r })));
   for (const allowDuplicates of [false, true]) {
@@ -168,12 +169,12 @@ async function apply(sf, plan, log, runId) {
     }
     group.forEach((c, j) => {
       log.push({ kind: 'contact_create', authority: c.authority, account_id: c.account_id, contact_id: res[j].id ?? null, field: 'Contact', new_value: contactSummary(c.fields), decided: !!c.retire?.length, ...resultFields(res[j]) });
-      if (res[j].success) for (const r of c.retire || []) retire.push({ c, r });
+      if (res[j].success) for (const r of c.retire || []) retire.push({ c, r, by: res[j].id });
     });
   }
   if (retire.length) {
-    const rres = await sf.updateMany('Contact', retire.map(({ r }) => ({ Id: r.id, FoiCommissioner__c: true })));
-    retire.forEach(({ c, r }, j) => log.push({ kind: 'contact_retire', authority: c.authority, account_id: c.account_id, contact_id: r.id, field: 'FoiCommissioner__c', old_value: `${r.name}: ממונה`, new_value: 'אינו ממונה', decided: true, ...resultFields(rres[j]) }));
+    const rres = await sf.updateMany('Contact', retire.map(({ r, by }) => retireFields(r.id, by)));
+    retire.forEach(({ c, r }, j) => log.push({ kind: 'contact_retire', authority: c.authority, account_id: c.account_id, contact_id: r.id, field: 'HTL_Contact_Role__c', old_value: `${r.name}: ממונה`, new_value: 'ממונה לשעבר', decided: true, ...resultFields(rres[j]) }));
   }
 
   // 4. Updates to existing commissioner Contacts.

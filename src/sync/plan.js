@@ -11,6 +11,9 @@ const TOP_TYPES = new Set(['רשות מקומית', 'משרד ממשלתי']);
 const PUBLIC_MAIL = new Set(['gmail.com', 'walla.co.il', 'walla.com', 'bezeqint.net', '012.net.il', 'netvision.net.il',
   'zahav.net.il', 'hotmail.com', 'yahoo.com', '013net.net', 'smile.net.il', 'outlook.com']);
 export const COMMISSIONER_TITLE = 'ממונה על חוק חופש המידע';
+// Contact.HTL_Contact_Role__c: the authority's current commissioner, and the one it replaced (kept, never deleted)
+export const ROLE_COMMISSIONER = 'ממונה על חופש המידע';
+export const ROLE_FORMER = 'ממונה לשעבר';
 
 // Account fields fed from the list. `cmp` normalises both sides before comparing.
 export const ACCOUNT_FIELDS = [
@@ -77,9 +80,18 @@ function listCommissioner(r) {
   return { name, email, phone: normText(r.phone) };
 }
 
+/**
+ * A replaced commissioner: no longer a recipient (FoiCommissioner__c, "NOT a commissioner"), marked former, with the date
+ * (Israel) and the commissioner that took its place when there is one. The Contact stays on the Account and on its Cases.
+ */
+export function retireFields(id, replacedBy, now = new Date()) {
+  return { Id: id, FoiCommissioner__c: true, HTL_Contact_Role__c: ROLE_FORMER,
+    HTL_Commissioner_Until__c: now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' }), HTL_Replaced_By__c: replacedBy || null };
+}
+
 export function newContactFields(accountId, com) {
   const { FirstName, LastName } = splitPersonName(com.name || com.email.split('@')[0]);
-  const f = { AccountId: accountId, LastName, Title: COMMISSIONER_TITLE };
+  const f = { AccountId: accountId, LastName, Title: COMMISSIONER_TITLE, HTL_Contact_Role__c: ROLE_COMMISSIONER };
   if (FirstName) f.FirstName = FirstName;
   if (com.email) f.Email = com.email;
   if (com.phone && com.phone.length <= 40) f.Phone = com.phone;
@@ -294,6 +306,7 @@ export function buildPlan({ list, accounts, matchDecisions, conflictDecisions })
       }
       if (com.phone && com.phone.length <= 40 && isBlank(match.Phone)) { cset.Phone = com.phone; cchanges.push({ field: 'Phone', old: null, new: com.phone }); }
       if (isBlank(match.Title)) { cset.Title = COMMISSIONER_TITLE; cchanges.push({ field: 'Title', old: null, new: COMMISSIONER_TITLE }); }
+      if (isBlank(match.HTL_Contact_Role__c)) { cset.HTL_Contact_Role__c = ROLE_COMMISSIONER; cchanges.push({ field: 'HTL_Contact_Role__c', old: null, new: ROLE_COMMISSIONER }); }
       if (cchanges.length) out.contactUpdates.push({ contact_id: match.Id, account_id: account.Id, authority: r.name, set: cset, changes: cchanges });
     } else if (!active.length) {
       placeCommissioner(account, r.name, com, upd, []);

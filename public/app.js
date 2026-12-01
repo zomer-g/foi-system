@@ -275,6 +275,8 @@ async function accountView(id) {
       <section>
         <h2>ממונים על חופש המידע (${commissioners.length})</h2>
         ${commissioners.length ? h`<div class="list">${commissioners.map(personRow)}</div>` : empty('לא רשום ממונה')}
+        ${d.formerCommissioners?.length ? h`<h2>ממונים קודמים (${d.formerCommissioners.length})</h2>
+          <div class="list">${d.formerCommissioners.map(personRow)}</div>` : ''}
         <h2>בקשות מידע (${d.requests.length})</h2>
         ${d.requests.length ? h`<div class="list">${d.requests.map(caseRow)}</div>` : empty('אין בקשות')}
         ${d.other.length ? h`<h2>תיקים אחרים (${d.other.length})</h2><div class="list">${d.other.map(caseRow)}</div>` : ''}
@@ -298,7 +300,9 @@ async function accountView(id) {
 
 const personRow = (c) => h`<div class="row split"><a class="grow" href="#/contact/${c.Id}">
     <div class="l1"><span class="who">${c.Name}</span>${c.commissioner ? h`<span class="tag ok">ממונה</span>`
+      : c.former ? h`<span class="tag">ממונה קודם${c.HTL_Commissioner_Until__c ? ` עד ${c.HTL_Commissioner_Until__c.split('-').reverse().join('.')}` : ''}</span>`
       : c.HTL_Contact_Role__c ? h`<span class="tag">${c.HTL_Contact_Role__c}</span>` : ''}</div>
+    ${c.former && c.replacedBy ? h`<div class="l3"><span>הוחלף על ידי ${c.replacedBy}</span></div>` : ''}
     <div class="l3">${c.Title ? h`<span>${c.Title}</span>` : ''}${c.Email ? h`<span class="ltr">${c.Email}</span>` : ''}${c.Phone ? h`<span class="ltr">${c.Phone}</span>` : ''}</div></a>
   ${copyBtn(c.Email, 'מייל')}</div>`;
 

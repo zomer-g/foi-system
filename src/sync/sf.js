@@ -103,7 +103,7 @@ export class SalesforceClient {
 }
 
 export const ACCOUNT_SOQL = `SELECT Id, Name, Type, ParentId, Phone, Fax, BillingStreet, FOI_Bank_Details__c, LastModifiedDate,
-  (SELECT Id, FirstName, LastName, Name, Email, Phone, Title, FoiCommissioner__c, LastModifiedDate FROM Contacts)
+  (SELECT Id, FirstName, LastName, Name, Email, Phone, Title, FoiCommissioner__c, HTL_Contact_Role__c, LastModifiedDate FROM Contacts)
   FROM Account`;
 
 export const recordUrl = (id) => `${LOGIN.replace('.my.salesforce.com', '.lightning.force.com')}/${id}`;

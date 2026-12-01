@@ -7,6 +7,9 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 // A contact in another role (HTL_Contact_Role__c, e.g. פניות ציבור) also has FoiCommissioner__c: it is not a former commissioner.
 const COMMISSIONER = 'ממונה';
 const COMMISSIONER_ROLE = 'ממונה על חופש המידע';
+// the authority's previous commissioner, replaced by the commissioners list: kept, with the date and who replaced it
+const FORMER_ROLE = 'ממונה לשעבר';
+const ddmmyyyy = (iso) => (iso ? iso.split('-').reverse().join('.') : null);
 
 const ACCOUNT_QUERY = gql`
     query htlAuthority($id: ID) {
@@ -36,6 +39,8 @@ const ACCOUNT_QUERY = gql`
                                         Fax { value }
                                         FoiCommissioner__c { value }
                                         HTL_Contact_Role__c { value }
+                                        HTL_Commissioner_Until__c { value }
+                                        HTL_Replaced_By__r { Name { value } }
                                     }
                                 }
                             }
@@ -66,6 +71,8 @@ const CONTACT_QUERY = gql`
                             Fax { value }
                             FoiCommissioner__c { value }
                             HTL_Contact_Role__c { value }
+                            HTL_Commissioner_Until__c { value }
+                            HTL_Replaced_By__r { Name { value } }
                             Account {
                                 Id
                                 Name { value }
@@ -96,8 +103,10 @@ const link = (id) => (id ? '/' + id : null);
 function person(n) {
     const title = v(n.Title);
     const role = n.HTL_Contact_Role__c ? v(n.HTL_Contact_Role__c) : null;
-    const otherRole = !!role && role !== COMMISSIONER_ROLE;
-    const retired = !otherRole && (n.FoiCommissioner__c ? n.FoiCommissioner__c.value === true : false);
+    const otherRole = !!role && role !== COMMISSIONER_ROLE && role !== FORMER_ROLE;
+    const retired = role === FORMER_ROLE || (!otherRole && (n.FoiCommissioner__c ? n.FoiCommissioner__c.value === true : false));
+    const until = n.HTL_Commissioner_Until__c ? ddmmyyyy(v(n.HTL_Commissioner_Until__c)) : null;
+    const replacedBy = n.HTL_Replaced_By__r && n.HTL_Replaced_By__r.Name ? v(n.HTL_Replaced_By__r.Name) : null;
     const email = v(n.Email);
     return {
         id: n.Id,
@@ -109,6 +118,8 @@ function person(n) {
         phone: v(n.Phone),
         fax: v(n.Fax),
         retired,
+        retiredLabel: until ? 'קודם, עד ' + until : 'קודם',
+        replacedBy: retired ? replacedBy : null,
         role: otherRole ? role : null,
         active: role === COMMISSIONER_ROLE || (!otherRole && !retired && !!title && title.includes(COMMISSIONER)),
         rowClass: retired ? 'person person_retired' : 'person'
@@ -241,7 +252,10 @@ export default class HtlAuthorityCard extends LightningElement {
     get contactBadge() {
         if (!this.contact) return null;
         if (this.contact.active) return { label: 'ממונה פעיל', cls: 'badge badge_ok' };
-        if (this.contact.retired) return { label: 'לא ממונה עוד', cls: 'badge badge_off' };
+        if (this.contact.retired) {
+            const label = this.contact.retiredLabel === 'קודם' ? 'לא ממונה עוד' : 'לא ממונה עוד (' + this.contact.retiredLabel.replace('קודם, ', '') + ')';
+            return { label: this.contact.replacedBy ? label + ' · הוחלף על ידי ' + this.contact.replacedBy : label, cls: 'badge badge_off' };
+        }
         if (this.contact.role) return { label: this.contact.role, cls: 'badge' };
         return null;
     }

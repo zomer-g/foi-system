@@ -175,7 +175,7 @@ const TOOLS = [
   { name: 'get_email', title: 'מייל', description: 'One email with its text and HTML body and attachments. Reading it here does not mark it read.',
     inputSchema: obj({ email_id: ID('EmailMessage') }, ['email_id']), annotations: READ,
     run: (a, { sf }) => data.email(sf, a.email_id, { markRead: false }) },
-  { name: 'get_authority', title: 'רשות', description: 'An authority (Account): commissioners, contacts, fee bank details, child authorities, its requests.',
+  { name: 'get_authority', title: 'רשות', description: 'An authority (Account): its current FOI commissioners (commissioner: true), other contacts, formerCommissioners (replaced ones, with HTL_Commissioner_Until__c and replacedBy), fee bank details, child authorities, its requests.',
     inputSchema: obj({ account_id: ID('Account') }, ['account_id']), annotations: READ,
     run: (a, { sf }) => data.account(sf, a.account_id) },
   { name: 'get_contact', title: 'איש קשר', description: 'A contact and their cases.',
