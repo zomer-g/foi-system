@@ -17,6 +17,7 @@ import { adminAiView } from './admin.js';
 import { helpView } from './help.js';
 import { registerWorker, bindInstallButtons, watchNetwork } from './pwa.js';
 import { shareView } from './share.js';
+import { parseBank } from './bank.js';
 import { approveView } from './approve.js';
 import { openTab, draw as drawTabs } from './opentabs.js';
 
@@ -411,6 +412,14 @@ const stagesHtml = (c, list) => h`<ol class="timeline">${list.map((x) => h`<li c
   ${x.reply ? h` <a class="small" href="#/case/${x.reply.Id}"><span class="ltr">#${x.reply.CaseNumber}</span></a>` : ''}
   ${x.mail ? h` <a class="small" href="#" data-goto-mail="${x.mail.Id}">הצגת המייל</a>` : ''}</div></li>`)}</ol>`;
 
+// the authority's fee account, with each number on its own copy button (as read from the text, so a misread shows)
+function bankBox(text, fromParent) {
+  if (!text) return '';
+  const b = parseBank(text);
+  return h`<div class="bank"><div class="small">${text}</div>${fromParent ? h`<div class="small muted">מהרשות שמעליה</div>` : ''}
+    <div class="bank-copy">${b?.bank ? copyBtn(b.bank, `בנק ${b.bank}`) : ''}${b?.branch ? copyBtn(b.branch, `סניף ${b.branch}`) : ''}${b?.account ? copyBtn(b.account, `חשבון ${b.account}`) : ''}${copyBtn(text, 'הכול')}</div></div>`;
+}
+
 async function caseView(caseId, q) {
   render(view, h`<div class="card"><div class="skel"></div></div>${skeleton(4)}`);
   const d = await api(`/api/case/${caseId}`);
@@ -434,6 +443,7 @@ async function caseView(caseId, q) {
     ['אסמכתא ברשות', c.Authority_Ref__c], ['סוג מסמך', c.HTL_Email_Type__c], ['תקופה', c.HTL_Period__c],
     ['סיווג', CATEGORY[c.HTL_Mail_Category__c] || c.HTL_Mail_Category__c], ['בעלים', c.Owner?.Name], ['נפתח', fullWhen(c.CreatedDate)],
     ['פונה', c.SuppliedEmail],
+    ['חשבון לאגרה', request && !isReply ? bankBox(c.Account?.FOI_Bank_Details__c || c.Account?.Parent?.FOI_Bank_Details__c, !c.Account?.FOI_Bank_Details__c) : ''],
     ['בקשה רוחבית', c.HTL_Bulk_Request__c ? h`<a href="#/foi/bulk/${c.HTL_Bulk_Request__c}">${c.HTL_Bulk_Request__r?.Name || 'פתיחה'}</a>` : ''],
     ['תזמון', c.HTL_Bulk_Schedule__c ? h`<a href="#/foi/schedule/${c.HTL_Bulk_Schedule__c}">${c.HTL_Bulk_Schedule__r?.Name || 'פתיחה'}</a>` : ''],
   ].filter(([, v]) => v);
@@ -470,7 +480,8 @@ async function caseView(caseId, q) {
         <dt>אל</dt><dd>${c.ContactEmail ? h`<span class="ltr">${c.ContactEmail}</span>${c.Contact?.Name ? ` · ${c.Contact.Name}` : ''}` : h`<span class="bad-text">אין כתובת. יש לקבוע ממונה לבקשה</span>`}${c.Account?.Name ? ` · ${c.Account.Name}` : ''}</dd>
         <dt>נושא</dt><dd>${c.Subject || ''}</dd>
         <dt>קבצים</dt><dd>${d.files.length ? d.files.map((f) => h`<div>📎 ${f.title}${f.extension ? `.${f.extension}` : ''}</div>`) : h`<span class="muted">אין</span>`}
-          <div class="file-btns">${fileButtons()}</div></dd>
+          <div class="file-btns">${fileButtons()}<button type="button" class="ghost" data-act="paste-pay">הדבקת אישור תשלום</button></div>
+          <div class="small muted">צילום מסך של אישור התשלום: "הדבקת אישור תשלום", או Ctrl+V בעמוד הזה.</div></dd>
       </dl>
       ${c.Description ? h`<pre class="plain draft-text">${c.Description}</pre>` : h`<div class="note">אין עדיין נוסח לבקשה. אפשר לכתוב אותו ב"עריכת הנוסח".</div>`}
       <div class="actions">
@@ -502,7 +513,12 @@ async function caseView(caseId, q) {
   $$('[data-act=send-draft]', view).forEach((b) => b.addEventListener('click', () => openCompose(d, { draft: true })));
   $('[data-act=edit-draft]', view)?.addEventListener('click', () => openDraftEdit(d));
   // files added to a draft go on the request; "שליחת הבקשה" attaches every file on it
-  if (draft) bindFileButtons($('.draft-card', view), d.rootId, () => caseView(c.Id, new URLSearchParams()));
+  if (draft) {
+    const card = $('.draft-card', view);
+    const reload = () => caseView(c.Id, new URLSearchParams());
+    bindFileButtons(card, d.rootId, reload);
+    bindPastePayment(card, d.rootId, reload);
+  }
   $('[data-act=link]', view)?.addEventListener('click', () => openLink(c.Id, () => caseView(c.Id, new URLSearchParams())));
   $('[data-act=edit]', view).addEventListener('click', () => openEdit(d));
   $('[data-act=record-receipt]', view)?.addEventListener('click', async (ev) => {
@@ -635,6 +651,49 @@ function bindFileButtons(box, caseId, each, once) {
     labels.forEach((l) => l.classList.remove('busy'));
     if (ok) once?.();
   }));
+}
+
+// a payment confirmation screenshot from the clipboard: the button reads it (the browser may ask once), and Ctrl+V
+// anywhere on this page (not in a field or the mail editor) does the same; the listener ends when the page is left
+const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+function bindPastePayment(box, caseId, done) {
+  let busy = false;
+  const save = async (blob) => {
+    if (busy) return;
+    if (blob.size > MAX_UPLOAD) { toast('התמונה גדולה מ-15MB', true); return; }
+    busy = true;
+    const name = `${PAYMENT}.${IMAGE_EXT[blob.type] || 'png'}`;
+    try {
+      toast(`מעלה ${name}…`);
+      await api(`/api/case/${caseId}/upload`, { method: 'POST', body: blob, headers: { 'X-Filename': encodeURIComponent(name), 'Content-Type': 'application/octet-stream' } });
+      toast(`${name} נשמר בתיק`);
+      done();
+    } catch (e) {
+      toast(`${name}: ${e.message}`, true);
+    } finally {
+      busy = false;
+    }
+  };
+  $('[data-act=paste-pay]', box)?.addEventListener('click', async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return save(await item.getType(type));
+      }
+      toast('אין תמונה בלוח. צלמו את המסך ונסו שוב', true);
+    } catch {
+      toast('אין גישה ללוח. אפשר ללחוץ Ctrl+V בעמוד הזה', true);
+    }
+  });
+  const onPaste = (e) => {
+    if (!document.contains(box)) { document.removeEventListener('paste', onPaste); return; }
+    if (e.target.closest?.('input, textarea, [contenteditable="true"]') || !$('#sheet')?.hidden) return;
+    const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+    if (!file) return;
+    e.preventDefault();
+    save(file);
+  };
+  document.addEventListener('paste', onPaste);
 }
 
 // ---------- compose ----------

@@ -64,7 +64,7 @@ const DETAIL_FIELDS = [...LIST_FIELDS.filter((x) => x !== 'Receipt_d__c'), 'Desc
   'ContactEmail', 'AccountId', 'Parent.ParentId', 'Receipt_d__c', 'EB_d__c', 'EC_d__c', 'ETA_d__c', 'ETC_d__c', 'Approve_d__c',
   'close_reason__c', 'odata_link__c', 'Subject_R__c', 'HTL_Period__c', 'HTL_Link_Method__c', 'RecordTypeId', 'OwnerId',
   'RecordType.Name', 'HTL_3P_Accepted_d__c', 'Detail_R__c', 'HTL_Bulk_Request__c', 'HTL_Bulk_Request__r.Name', 'HTL_Bulk_Schedule__c',
-  'HTL_Bulk_Schedule__r.Name', 'ClosedDate', 'Owner.Email'];
+  'HTL_Bulk_Schedule__r.Name', 'ClosedDate', 'Owner.Email', 'Account.FOI_Bank_Details__c', 'Account.Parent.FOI_Bank_Details__c'];
 
 // fields the case form may change, in display order
 export const EDITABLE = ['Status', 'HTL_Email_Type__c', 'HTL_Mail_Category__c', 'Authority_Ref__c', 'Request_d__c', 'Receipt_d__c',
