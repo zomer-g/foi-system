@@ -384,6 +384,72 @@ export async function updateCase(sf, caseId, values) {
   return { ok: true, changed: Object.keys(body) };
 }
 
+// ---------- request drafts ----------
+
+// A draft is a root request case (requestRT) in status טיוטה, owned by the signed-in user; its text is the Description,
+// and it is sent later from the case like any request (a sent mail to the contact moves it to הוגש). Nothing leaves the org.
+const TEXT_MAX = 32_000;
+const draftFields = (v) => {
+  const out = {};
+  if (v.subject != null) {
+    const s = String(v.subject).trim();
+    if (!s || s.length > 255) throw new BadRequest('נושא חסר או ארוך מ-255 תווים');
+    out.Subject = s;
+  }
+  if (v.text != null) {
+    const t = String(v.text).replace(/\r\n/g, '\n').trim();
+    if (!t || t.length > TEXT_MAX) throw new BadRequest(`נוסח הבקשה חסר או ארוך מ-${TEXT_MAX} תווים`);
+    out.Description = t;
+  }
+  return out;
+};
+
+export async function createDraft(sf, { accountId, subject, text, contactId }) {
+  id(accountId);
+  if (contactId != null) id(contactId);
+  if (subject == null || text == null) throw new BadRequest('נדרשים נושא ונוסח');
+  const fields = draftFields({ subject, text });
+  const [[rt], [account], contacts] = await Promise.all([
+    sf.query(`SELECT Id FROM RecordType WHERE SobjectType = 'Case' AND DeveloperName = 'requestRT' LIMIT 1`, 1),
+    sf.query(`SELECT Id, Name FROM Account WHERE Id = '${accountId}' LIMIT 1`, 1),
+    sf.query(`SELECT Id, Name, Email, Title, HTL_Contact_Role__c FROM Contact WHERE AccountId = '${accountId}' AND Email != null`, 200),
+  ]);
+  if (!account) throw new NotFound('הרשות לא נמצאה');
+  let contact = contactId ? contacts.find((c) => c.Id === contactId) : null;
+  if (contactId && !contact) throw new BadRequest('איש הקשר אינו של הרשות הזו או שאין לו מייל');
+  if (!contact) {
+    const boss = contacts.filter((c) => (c.HTL_Contact_Role__c ? c.HTL_Contact_Role__c === COMMISSIONER_ROLE : /ממונה/.test(c.Title || '')));
+    contact = boss.length === 1 ? boss[0] : null;
+  }
+  const res = await sf.request('POST', '/sobjects/Case', {
+    ...fields, RecordTypeId: rt?.Id, AccountId: accountId, ContactId: contact?.Id || null, Status: DRAFT, Origin: 'Request',
+  });
+  const [c] = await sf.query(`SELECT Id, CaseNumber, Status FROM Case WHERE Id = '${res.id}' LIMIT 1`, 1);
+  return {
+    id: res.id, caseNumber: c?.CaseNumber, status: c?.Status, authority: account.Name,
+    contact: contact ? { id: contact.Id, name: contact.Name, email: contact.Email } : null,
+    warning: contact ? null : 'לא נבחר איש קשר: לרשות אין ממונה אחד עם מייל. בחרו contact_id מ-get_authority.',
+  };
+}
+
+export async function updateDraft(sf, caseId, v) {
+  id(caseId);
+  if (v.contactId != null) id(v.contactId);
+  const [c] = await sf.query(`SELECT Id, Status, AccountId, OwnerId, ParentId FROM Case WHERE Id = '${caseId}' LIMIT 1`, 1);
+  if (!c) throw new NotFound('התיק לא נמצא או שאין הרשאה אליו');
+  if (c.Status !== DRAFT || c.ParentId) throw new BadRequest('אפשר לערוך כך רק בקשה בסטטוס טיוטה');
+  if (c.OwnerId !== sf.session.sf_user_id) throw new BadRequest('הטיוטה אינה שלך');
+  const body = draftFields(v);
+  if (v.contactId != null) {
+    const [ct] = await sf.query(`SELECT Id FROM Contact WHERE Id = '${v.contactId}' AND AccountId = '${c.AccountId}' LIMIT 1`, 1);
+    if (!ct) throw new BadRequest('איש הקשר אינו של הרשות הזו');
+    body.ContactId = v.contactId;
+  }
+  if (!Object.keys(body).length) throw new BadRequest('אין שינויים');
+  await sf.request('PATCH', `/sobjects/Case/${caseId}`, body);
+  return { ok: true, changed: Object.keys(body) };
+}
+
 // Every field of one case that has a value, with its label, for the "all fields" view.
 export async function caseFields(sf, caseId) {
   const fields = await fieldsOf(sf);
