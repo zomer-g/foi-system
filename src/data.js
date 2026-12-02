@@ -625,11 +625,11 @@ export async function templates(sf) {
 // ---------- Apex (HtlWorkspaceApi) ----------
 
 const CASE_ACTIONS = new Set(['panel', 'render', 'send', 'linkContext', 'linkFind', 'link', 'export', 'odataLoad', 'odataSend',
-  'odataPrepare', 'odataUpload']);
+  'odataPrepare', 'odataUpload', 'emailTypes', 'emailType']);
 const NEW_ACTIONS = new Set(['newContext', 'authorities', 'authority', 'bulkPreview', 'bulkSend', 'schedules', 'schedule',
   'scheduleSave', 'schedulePause', 'scheduleDryRun', 'scheduleRunNow', 'contactRoles', 'outreachPreview', 'outreachSend']);
 // what the audit log keeps
-export const APEX_WRITES = new Set(['send', 'link', 'bulkSend', 'scheduleSave', 'schedulePause', 'scheduleRunNow', 'odataSend',
+export const APEX_WRITES = new Set(['send', 'link', 'emailType', 'bulkSend', 'scheduleSave', 'schedulePause', 'scheduleRunNow', 'odataSend',
   'odataUpload', 'outreachSend']);
 const ids = (v) => {
   if (v == null) return;
@@ -644,6 +644,8 @@ export async function apex(sf, body) {
   if (body.scheduleId != null) id(body.scheduleId);
   if (body.templateId != null) id(body.templateId);
   if (body.messageId != null) id(body.messageId);
+  if (body.emailId != null) id(body.emailId);
+  if (body.action === 'emailType' && (typeof body.type !== 'string' || !body.type || body.type.length > 40)) throw new BadRequest('סוג מסמך לא תקין');
   ids(body.versionIds);
   ids(body.contentVersionIds);
   for (const o of [body.req, body.draft]) {

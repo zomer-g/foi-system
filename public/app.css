@@ -346,6 +346,9 @@ button.row.pick.on { background: var(--accent-soft); box-shadow: inset -4px 0 0 
 .opentabs .closeall { flex: none; min-height: 32px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; }
 .crumbs a.back { font-weight: 600; }
 .file-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mail-type { padding: 6px 12px 10px; border-top: 1px dashed var(--line); }
+.mail-type .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mail-type .chip { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .bank-copy { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .file-btn { position: relative; cursor: pointer; }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }

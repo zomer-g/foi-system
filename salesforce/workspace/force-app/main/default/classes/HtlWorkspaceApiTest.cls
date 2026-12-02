@@ -29,6 +29,22 @@ private class HtlWorkspaceApiTest {
     }
 
     @IsTest
+    static void emailTypesListAndSet() {
+        Id caseId = req().Id;
+        EmailMessage m = new EmailMessage(ParentId = caseId, Subject = 'עדכון', FromAddress = 'foi@example.gov.il', ToAddress = 'a@example.org',
+            Incoming = true, MessageDate = Datetime.now(), Status = '0', TextBody = 'פנייתך התקבלה והועברה לטיפול.');
+        insert m;
+        Map<String, Object> out = call(new Map<String, Object>{ 'action' => 'emailTypes', 'caseId' => caseId });
+        Assert.areEqual(200, out.get('_status'), String.valueOf(out));
+        Assert.areEqual(1, ((List<Object>) out.get('emails')).size());
+        out = call(new Map<String, Object>{ 'action' => 'emailType', 'caseId' => caseId, 'emailId' => m.Id, 'type' => 'החלטה או מענה' });
+        Assert.areEqual(200, out.get('_status'), String.valueOf(out));
+        Assert.areEqual('החלטה או מענה', [SELECT HTL_Email_Type_Manual__c FROM EmailMessage WHERE Id = :m.Id].HTL_Email_Type_Manual__c);
+        out = call(new Map<String, Object>{ 'action' => 'emailType', 'caseId' => caseId, 'emailId' => m.Id, 'type' => 'לא סוג' });
+        Assert.areEqual(400, out.get('_status'));
+    }
+
+    @IsTest
     static void panelListsSender() {
         Map<String, Object> out = call(new Map<String, Object>{ 'action' => 'panel', 'caseId' => req().Id });
         Assert.areEqual(200, out.get('_status'), String.valueOf(out));

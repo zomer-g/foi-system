@@ -623,6 +623,7 @@ function auditDetail(body, out) {
   switch (body.action) {
     case 'send': return { to: out.to, cc: body.cc, subject: body.subject, files: (body.contentVersionIds || []).length, emailMessageId: out.emailMessageId };
     case 'link': return { requestId: body.requestId, docType: body.docType };
+    case 'emailType': return { emailId: body.emailId, type: body.type };
     case 'odataSend': return { files: (body.versionIds || []).length, message: !!body.messageId, subject: body.subject };
     case 'odataUpload': return { datasetUrl: out.datasetUrl || null, files: out.files ?? null, private: out.isPrivate ?? null, error: out.error || null };
     case 'bulkSend': return { bulkId: out.bulkId, accounts: (body.req?.accountIds || []).length, subject: body.req?.subject, test: body.req?.testAddress || null };

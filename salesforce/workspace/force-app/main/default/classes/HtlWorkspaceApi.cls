@@ -11,6 +11,9 @@
  *   linkContext  {caseId, term}                   HtlManualLink.load
  *   linkFind     {caseId, term}                   {requests: HtlManualLink.find}
  *   link         {caseId, requestId, docType, docDate}
+ *   emailTypes   {caseId}                         HtlEmailType.load: each mail from the authority in the request family,
+ *                                                 with what the router classifies it as and what the user set
+ *   emailType    {caseId, emailId, type}          HtlEmailType.setType: set one mail's type; the request follows it
  *   export       {caseId}                         the request family's correspondence (HtlCaseExportService): header,
  *                                                 messages, Markdown; the app prints it (browser "Save as PDF")
  *   odataLoad    {caseId}                         HtlOdataSend.load: files, messages, the user's odata inbox / org
@@ -44,7 +47,7 @@ global with sharing class HtlWorkspaceApi {
     static final Integer MAX_RECIPIENTS = 20;
     static final Integer MAX_FILES = 10;
     // rolled back as a whole on an error; odataUpload is not here: it makes a callout, which a savepoint would block
-    static final Set<String> WRITES = new Set<String>{ 'send', 'link', 'bulkSend', 'scheduleSave', 'schedulePause', 'scheduleRunNow',
+    static final Set<String> WRITES = new Set<String>{ 'send', 'link', 'emailType', 'bulkSend', 'scheduleSave', 'schedulePause', 'scheduleRunNow',
         'odataSend', 'odataPrepare', 'outreachSend' };
 
     public class ApiException extends Exception {}
@@ -131,6 +134,12 @@ global with sharing class HtlWorkspaceApi {
                 String d = str(body, 'docDate');
                 return new Map<String, Object>{ 'requestId' => HtlManualLink.link(caseId, (Id) str(body, 'requestId'),
                     str(body, 'docType'), String.isBlank(d) ? null : Date.valueOf(d)) };
+            }
+            when 'emailTypes' {
+                return HtlEmailType.load(caseId);
+            }
+            when 'emailType' {
+                return HtlEmailType.setType(caseId, (Id) str(body, 'emailId'), str(body, 'type'));
             }
             when 'export' {
                 // the correspondence of the whole request family (HtlCaseExportService): header + messages, and Markdown
@@ -388,6 +397,7 @@ global with sharing class HtlWorkspaceApi {
         if (e instanceof ApiException) return e.getMessage();
         if (e instanceof DmlException) return ((DmlException) e).getDmlMessage(0);
         if (e instanceof HtlBulkRequestController.BulkException) return e.getMessage();
+        if (e instanceof HtlEmailType.TypeException) return e.getMessage();
         // AuraHandledException.getMessage() returns only 'Script-thrown exception', unless the thrower called setMessage
         if (e instanceof AuraHandledException) {
             String m = e.getMessage();

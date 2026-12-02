@@ -2,7 +2,7 @@
 // Case data, emails and files are never cached: /api, /login, /oauth and /logout always go to the network. It also
 // shows Web Push notifications (a case number or a task count, never email content), runs their buttons, opens the app
 // on a tap, and receives files shared from the phone (share target, held in memory only, see below).
-const SHELL = 'foi-shell-v27';
+const SHELL = 'foi-shell-v28';
 const FILES = ['/', '/app.js', '/lib.js', '/foi.js', '/tasks.js', '/export.js', '/petition.js', '/admin.js', '/connect.js', '/help.js', '/pwa.js', '/opentabs.js',
   '/share.js', '/approve.js', '/bank.js', '/app.css', '/manifest.webmanifest', '/offline.html', '/offline.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 // shells before v17 had no "new version" banner, and v17's banner could hang where controllerchange never fires: a page

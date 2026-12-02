@@ -99,6 +99,17 @@ test('the Apex proxy only passes known actions', async () => {
   assert.deepEqual(await data.apex(sf, { action: 'panel', caseId: '500Q500000ul1i3IAA' }), { ok: true });
 });
 
+test('setting a mail type: a valid mail id and a short type', async () => {
+  const sf = fakeSf([]);
+  const caseId = '500Q500000ul1i3IAA';
+  assert.deepEqual(await data.apex(sf, { action: 'emailTypes', caseId }), { ok: true });
+  await assert.rejects(data.apex(sf, { action: 'emailType', caseId, emailId: "x'", type: 'אישור קבלה' }), data.BadRequest);
+  await assert.rejects(data.apex(sf, { action: 'emailType', caseId, emailId: '02sQ500000qcHErIAM', type: '' }), data.BadRequest);
+  await assert.rejects(data.apex(sf, { action: 'emailType', caseId, emailId: '02sQ500000qcHErIAM', type: 'x'.repeat(41) }), data.BadRequest);
+  assert.deepEqual(await data.apex(sf, { action: 'emailType', caseId, emailId: '02sQ500000qcHErIAM', type: 'אישור קבלה' }), { ok: true });
+  assert.ok(data.APEX_WRITES.has('emailType'));
+});
+
 test('search escapes SOSL and looks up a case number', async () => {
   assert.equal(data.soslEsc('a-b (c) "d"'), String.raw`a\-b \(c\) \"d\"`);
   const sf = fakeSf(['Id', 'CaseNumber', 'Subject', 'RecordTypeId']);

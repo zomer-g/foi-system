@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HTL_Email_Type_Manual__c</fullName>
+    <description>סוג המסמך שהמשתמש קבע למייל הזה (אישור קבלה, ארכה 7ב, החלטה או מענה...). ריק: הסוג הוא מה שהנתב מסווג (HtlEmailRouter.classifyFull). נכתב ע"י HtlEmailType.</description>
+    <externalId>false</externalId>
+    <label>סוג המסמך (ידני)</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

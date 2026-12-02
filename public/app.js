@@ -541,6 +541,7 @@ async function caseView(caseId, q) {
   $('[data-act=md]', view).addEventListener('click', () => downloadMarkdown(c.Id));
   $('[data-act=odata]', view)?.addEventListener('click', () => openOdata(c.Id, () => caseView(c.Id, new URLSearchParams())));
   $$('.mail > button.head', view).forEach((b) => b.addEventListener('click', () => toggleMail(b.closest('.mail'))));
+  if (request) emailTypes(d.rootId, () => caseView(c.Id, new URLSearchParams()));
   $$('[data-goto-mail]', view).forEach((a) => a.addEventListener('click', (ev) => {
     ev.preventDefault();
     const m = view.querySelector(`.mail[data-id="${CSS.escape(a.dataset.gotoMail)}"]`);
@@ -568,6 +569,40 @@ async function caseView(caseId, q) {
   if (target) {
     await toggleMail(target);
     if (focus) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+}
+
+// Under each mail from the authority: its document type, what the system classified it as, and a button for each type.
+// Picking one sets that mail's type and updates the request (dates, status) by the router's rules (HtlEmailType).
+async function emailTypes(rootId, reload) {
+  let out;
+  try {
+    out = await apex('emailTypes', { caseId: rootId });
+  } catch {
+    return; // the page works without it
+  }
+  for (const r of out.emails || []) {
+    const el = view.querySelector(`.mail[data-id="${CSS.escape(r.id)}"]`);
+    if (!el || $('.mail-type', el)) continue;
+    const box = document.createElement('div');
+    box.className = 'mail-type';
+    const how = r.manual ? `נקבע ידנית · המערכת סיווגה: ${r.auto}`
+      : r.recorded && r.recorded !== r.auto ? `נרשם בתיק · המערכת מסווגת עכשיו: ${r.auto}` : 'לפי סיווג המערכת';
+    render(box, h`<div class="small">סוג המסמך: <b>${r.type}</b> <span class="muted">· ${how}</span></div>
+      <div class="chips">${out.types.map((t) => h`<button type="button" class="chip ${t === r.type ? 'on' : ''}" data-type="${t}">${t}</button>`)}</div>`);
+    el.insertBefore(box, $('.body', el));
+    $$('[data-type]', box).forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.type === r.type && r.manual) return;
+      $$('[data-type]', box).forEach((x) => { x.disabled = true; });
+      try {
+        await apex('emailType', { caseId: rootId, emailId: r.id, type: b.dataset.type });
+        toast(`המייל סומן "${b.dataset.type}", והבקשה עודכנה`);
+        reload();
+      } catch (e) {
+        toast(e.message, true);
+        $$('[data-type]', box).forEach((x) => { x.disabled = false; });
+      }
+    }));
   }
 }
 
