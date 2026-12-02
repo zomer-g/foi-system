@@ -69,8 +69,10 @@ public without sharing class HtlEmailRouter {
     }
 
     public static Boolean isZomerRequest(Case c, Id zomer, Id reqRt) {
+        // תאריך הבקשה נקבע רק כשהבקשה נשלחת (או ידנית), ולא במייל נכנס; לכן הוא מספיק כדי לזהות בקשה,
+        // גם כשהנושא לא אומר "חופש מידע" (טיוטה שנפתחה מהאפליקציה: "מודל גבהים דיגיטלי ...")
         return zomer != null && c.OwnerId == zomer && c.RecordTypeId == reqRt && c.ParentId == null
-            && c.Request_d__c != null && c.Subject != null && has(c.Subject, 'חופש (ה)?מידע');
+            && c.Request_d__c != null;
     }
 
     static Boolean isZomerAddress(String addr) {
@@ -117,7 +119,7 @@ public without sharing class HtlEmailRouter {
         if (objection && has(s, 'קבלת (ה)?התנגדות|קיבלה? את (ה)?התנגדות|התקבלה (ה)?התנגדות|התנגדות\\S* התקבלה')) return T_THIRD_ACCEPT;
         if (has(s, 'צד ג|צדדי ג|צד שלישי|סעיף 13')) return T_THIRD;
         if (has(s, 'הבהרה')) return T_CLARIFY;
-        if (has(s, '(?i)אישור קבלת|אישור קליטת|אישור בקשה|נקלטה|התקבלה בקשת|מענה אוטומטי|automatic reply|auto.?reply|out of office')) return T_RECEIPT;
+        if (has(s, '(?i)אישור קבלת|אישור קליטת|אישור בקשה|נקלטה|התקבלה בקשת|העברה לטיפול|הועברה לטיפול|מענה אוטומטי|automatic reply|auto.?reply|out of office')) return T_RECEIPT;
         if (has(s, 'החלטה|מענה|תשובה|סיום טיפול|נספח|השלמת')) return T_DECISION;
         return T_OTHER;
     }
@@ -142,8 +144,14 @@ public without sharing class HtlEmailRouter {
             return T_EXT_B;
         }
         if (cls != T_DECISION && has(body, 'פנינו לצד שלישי|הודעה לצד שלישי|זכותו? להתנגד|נמסרה הודעה לצד')) return T_THIRD;
+        // נושא כללי ("עדכון בבקשה"), וגוף שאומר שהבקשה התקבלה: אישור קבלה
+        if (cls == T_OTHER && has(body, RECEIPT_BODY)) return T_RECEIPT;
         return cls;
     }
+
+    // "בקשתך התקבלה" לבדה עלולה להיות החלטה שמקבלת את הבקשה, ולכן נדרש הקשר של קליטה
+    @TestVisible static final String RECEIPT_BODY = '(פנייתך|בקשתך|פנייתכם|בקשתכם)[^.\\n]{0,200}?(נקלטה|התקבלה (אצלנו|במשרד|ביחידה|במערכת|בהצלחה|ותטופל|ונמצאת בטיפול))'
+        + '|התקבלה והועברה|הועברה לטיפול|אנו מאשרים את קבלת|מאשרת? את קבלת';
 
     // הטקסט שהשולח כתב, בלי השרשור המצוטט שמתחתיו
     public static String ownText(String body) {
@@ -168,6 +176,14 @@ public without sharing class HtlEmailRouter {
             if (m.find()) return m.group(1);
         }
         return null;
+    }
+
+    // מספר הבקשה ברשות לרישום בבקשה בלבד: גם מספר קצר ("בקשה 233 בנושא"), שלא משמש לקישור כי מספרים קצרים חוזרים ברשויות שונות
+    public static String requestRef(String subject) {
+        String r = extractRef(subject);
+        if (r != null || subject == null) return r;
+        Matcher m = Pattern.compile('בקשה\\s+(?:מס(?:פר|\'|׳)?\\.?\\s*)?([0-9]{2,})\\s+(?:בנושא|בעניין)').matcher(subject);
+        return m.find() ? m.group(1) : null;
     }
 
     static final Set<String> STOP = new Set<String>{
@@ -475,7 +491,7 @@ public without sharing class HtlEmailRouter {
                 if (cls == T_NOISE || cls == T_REQUEST) continue;
                 Id reqId = parent.HTL_Email_Type__c == T_REQUEST && parent.ParentId == null ? parent.Id : parent.ParentId;
                 if (reqId == null) continue;
-                applyToRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, extractRef(e.Subject));
+                applyToRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, requestRef(e.Subject));
                 continue;
             }
 
@@ -529,7 +545,7 @@ public without sharing class HtlEmailRouter {
 
             link(pu, reqId, method, rt);
             Case req = working(updates, lookup(reqId, parents, candById, extra));
-            applyToRequest(req, cls, d, ref);
+            applyToRequest(req, cls, d, ref != null ? ref : requestRef(e.Subject));
             if (ref != null && !requestByRef.containsKey(refKey)) requestByRef.put(refKey, reqId);
         }
 
@@ -613,7 +629,7 @@ public without sharing class HtlEmailRouter {
         if (!opensCase) {
             Id reqId = isZomerRequest(parent, zomer, reqRt) ? parent.Id : parent.ParentId;
             if (reqId == null) return;
-            applyToZomerRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, ref);
+            applyToZomerRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, requestRef(e.Subject));
             return;
         }
         if (parent.ParentId != null || isZomerRequest(parent, zomer, reqRt)) return;
@@ -648,7 +664,7 @@ public without sharing class HtlEmailRouter {
         pu.ParentId = reqId;
         pu.Status = S_LINKED;
         pu.HTL_Link_Method__c = method;
-        applyToZomerRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, ref);
+        applyToZomerRequest(working(updates, lookup(reqId, parents, candById, extra)), cls, d, ref != null ? ref : requestRef(e.Subject));
         if (ref != null && !requestByRef.containsKey(refKey)) requestByRef.put(refKey, reqId);
     }
 

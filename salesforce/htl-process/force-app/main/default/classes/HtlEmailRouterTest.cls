@@ -282,6 +282,38 @@ private class HtlEmailRouterTest {
     }
 
     @IsTest
+    static void receiptReadFromBodyAndShortRequestNumber() {
+        System.assertEquals(HtlEmailRouter.T_RECEIPT, HtlEmailRouter.classify('עדכון על העברה לטיפול - בקשה 233 בנושא מפות', 'foi@example.gov.il'));
+        System.assertEquals('233', HtlEmailRouter.requestRef('עדכון על העברה לטיפול - בקשה 233 בנושא מפות'));
+        // מספר קצר לא משמש לקישור
+        System.assertEquals(null, HtlEmailRouter.extractRef('עדכון על העברה לטיפול - בקשה 233 בנושא מפות'));
+        System.assertEquals('2015-26-0481', HtlEmailRouter.requestRef('החלטה | סימוכין 2015-26-0481'));
+        // "בקשתך התקבלה" בלי הקשר של קליטה עשויה להיות החלטה, ולכן לא נחשבת אישור קבלה
+        System.assert(!Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('בקשתך התקבלה במלואה ומצורפים הקבצים').find());
+        System.assert(Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('פנייתך לקבלת מידע בנושא מפות התקבלה והועברה לטיפול הגורמים המקצועיים במשרד.').find());
+
+        Id zomer = HtlEmailRouter.zomerUserId();
+        if (zomer == null) return;
+        Datetime t0 = Datetime.now().addDays(-3);
+        Case req = new Case(OwnerId = zomer, RecordTypeId = HtlEmailRouter.requestRecordTypeId(), Origin = 'Request', Status = 'New',
+                            Subject = 'מודל גבהים דיגיטלי לניהול סיכוני שיטפונות', Request_d__c = t0.date());
+        insert req;
+        insert mail(req.Id, req.Subject, 'zomer@octopus.org.il', 'foi@example.gov.il', false, t0, '<dem@octopus>', null);
+        // המענה נכנס ישר לבקשה (שרשור), עם נושא כללי שהסוג שלו מופיע רק בגוף
+        EmailMessage rm = mail(req.Id, 'עדכון בבקשה 233 בנושא מודל גבהים דיגיטלי', 'foi@example.gov.il', 'zomer@octopus.org.il', true, t0.addDays(1), '<dem@gov>', null);
+        rm.TextBody = 'שלום רב,\nפנייתך לקבלת מידע בנושא מודל גבהים דיגיטלי התקבלה והועברה לטיפול הגורמים המקצועיים במשרד.\n'
+            + 'ככלל, רשאי הממונה, תוך מתן הודעה מנומקת למבקש, על הארכת המועד למענה עד 30 יום נוספים.';
+        Test.startTest();
+        insert rm;
+        Test.stopTest();
+        Case q = reload(req.Id);
+        System.assertEquals(t0.date().addDays(1), q.Receipt_d__c);
+        System.assertEquals('233', q.Authority_Ref__c);
+        System.assertEquals('New', q.Status);
+        System.assertEquals(null, q.EB_d__c);
+    }
+
+    @IsTest
     static void zomerRepliesAreLinkedAndTheRestIsUntouched() {
         Id zomer = HtlEmailRouter.zomerUserId();
         if (zomer == null) return;
