@@ -57,6 +57,32 @@ test('inbox filters: unread, category, scope and a bad date', async () => {
   await assert.rejects(data.inbox(sf, { before: 'nope' }), data.BadRequest);
 });
 
+test('court privilege notices ("עדכונים") stay out of the inbox, alerts, the badge and push, but can be listed', async () => {
+  const NOT_QUIET = /\(Parent\.HTL_Mail_Category__c = null OR Parent\.HTL_Mail_Category__c != 'Confidentiality_Notice'\)/;
+  const sf = fakeSf(['Id', 'CaseNumber', 'Subject', 'Status', 'IsClosed', 'ParentId', 'AccountId', 'RecordTypeId', 'HTL_Mail_Category__c', 'HTL_Email_Type__c']);
+  await data.inbox(sf, {});
+  assert.match(sf.calls.at(-1), NOT_QUIET, 'the main inbox');
+  await data.inbox(sf, { category: 'FOI' });
+  assert.doesNotMatch(sf.calls.at(-1), NOT_QUIET);
+  await data.inbox(sf, { category: data.QUIET, scope: 'all' });
+  assert.match(sf.calls.at(-1), /Parent\.HTL_Mail_Category__c = 'Confidentiality_Notice'/, 'the updates view');
+  assert.doesNotMatch(sf.calls.at(-1), NOT_QUIET);
+  await data.unreadCount(sf);
+  assert.match(decodeURIComponent(sf.calls.at(-1)), NOT_QUIET, 'the unread badge');
+  await data.newMail(sf, new Date('2026-12-01T00:00:00Z'), 50);
+  assert.match(sf.calls.at(-1), NOT_QUIET, 'phone notifications');
+  const n = sf.calls.length;
+  await data.alerts(sf);
+  assert.match(sf.calls.slice(n).find((q) => typeof q === 'string' && q.includes('FROM EmailMessage')), NOT_QUIET, 'the alerts');
+});
+
+test('without the category field the quiet filter is left out instead of failing', async () => {
+  const sf = fakeSf(['Id', 'CaseNumber', 'Subject', 'ParentId']);
+  await data.inbox(sf, {});
+  await data.newMail(sf, new Date('2026-12-01T00:00:00Z'));
+  assert.ok(sf.calls.every((q) => !String(q).includes('HTL_Mail_Category__c')));
+});
+
 test('only whitelisted fields can be edited, and ids are checked', async () => {
   const sf = fakeSf([]);
   await assert.rejects(data.updateCase(sf, '500Q500000ul1i3IAA', { OwnerId: '005' }), data.BadRequest);

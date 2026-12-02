@@ -77,6 +77,17 @@ const scopeClause = (sf, scope, field = 'OwnerId') => (scope === 'all' ? '' : ` 
 const EMAIL_LIST = ['Id', 'Subject', 'FromName', 'FromAddress', 'MessageDate', 'Status', 'HasAttachment', 'ParentId'];
 const CATEGORIES = new Set(['FOI', 'Inquiry', 'Confidentiality_Notice', 'Spam']);
 
+// "עדכונים": the courts' automatic notices that a case's privilege level changed (category Confidentiality_Notice, set by
+// HtlMailClassifier / HtlQuietMail in Salesforce). Hundreds a month, so like Gmail's Updates tab they are kept in Salesforce
+// but left out of the inbox, the alerts, the unread badge and phone notifications; the inbox shows them only when asked
+// (category=Confidentiality_Notice, the "עדכונים" chip).
+export const QUIET = 'Confidentiality_Notice';
+// a SOQL condition that leaves quiet mail out ('' when the user can't see the category field)
+async function notQuiet(sf, prefix = 'Parent.') {
+  const ok = (await fieldsOf(sf, 'Case')).has('HTL_Mail_Category__c');
+  return ok ? ` AND (${prefix}HTL_Mail_Category__c = null OR ${prefix}HTL_Mail_Category__c != '${QUIET}')` : '';
+}
+
 export async function inbox(sf, q) {
   const parent = await pick(sf, ['CaseNumber', 'Subject', 'Status', 'IsClosed', 'ParentId', 'Parent.CaseNumber', 'Account.Name',
     'HTL_Mail_Category__c', 'HTL_Email_Type__c'], 'Parent.');
@@ -87,6 +98,9 @@ export async function inbox(sf, q) {
   if (q.category && parent.includes('Parent.HTL_Mail_Category__c')) {
     if (q.category === 'none') where.push('Parent.HTL_Mail_Category__c = null');
     else if (CATEGORIES.has(q.category)) where.push(`Parent.HTL_Mail_Category__c = '${q.category}'`);
+  }
+  if (!q.category && parent.includes('Parent.HTL_Mail_Category__c')) {
+    where.push(`(Parent.HTL_Mail_Category__c = null OR Parent.HTL_Mail_Category__c != '${QUIET}')`);
   }
   if (q.before) {
     const d = new Date(q.before);
@@ -100,7 +114,7 @@ export async function inbox(sf, q) {
 
 export async function unreadCount(sf) {
   const r = await sf.get(`/query?q=${encodeURIComponent(`SELECT COUNT() FROM EmailMessage WHERE Incoming = true AND Status = '0'
-    AND Parent.OwnerId = '${sf.session.sf_user_id}' AND Parent.IsClosed = false`)}`);
+    AND Parent.OwnerId = '${sf.session.sf_user_id}' AND Parent.IsClosed = false${await notQuiet(sf)}`)}`);
   return { unread: r.totalSize };
 }
 
@@ -713,9 +727,10 @@ export async function alerts(sf, snoozed = new Set()) {
   const hit = alertCache.get(me);
   if (hit && Date.now() - hit.at < 60_000) return hit.value;
   const parent = await pick(sf, CASE_ALERT, 'Parent.');
+  const quiet = await notQuiet(sf);
   const [mails, due] = await Promise.all([
     sf.query(`SELECT Id, Subject, FromName, FromAddress, MessageDate, ParentId, ${parent.join(', ')} FROM EmailMessage
-      WHERE Incoming = true AND Status = '0' AND Parent.OwnerId = '${me}' AND Parent.IsClosed = false AND MessageDate = LAST_N_DAYS:60
+      WHERE Incoming = true AND Status = '0' AND Parent.OwnerId = '${me}' AND Parent.IsClosed = false AND MessageDate = LAST_N_DAYS:60${quiet}
       ORDER BY MessageDate DESC LIMIT 200`, 200),
     sf.query(`SELECT Id, Subject, ActivityDate, Status, CreatedDate, WhatId, What.Type FROM Task
       WHERE OwnerId = '${me}' AND IsClosed = false AND ${NOT_EMAIL_LOG} AND ActivityDate <= TODAY
@@ -834,10 +849,13 @@ export const addDays = (day, n) => {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };
 
-// incoming email on the user's cases after a moment (oldest first), the htl-bridge /inbox pattern
-export function newMail(sf, since, max = 100) {
+// incoming email on the user's cases after a moment (oldest first), the htl-bridge /inbox pattern; quiet mail (court privilege
+// notices) never makes a phone notification. Salesforce classifies it in the same transaction that saves the mail, so the
+// category is already there when this reads it.
+export async function newMail(sf, since, max = 100) {
   return sf.query(`SELECT Id, CreatedDate, ParentId, Parent.CaseNumber FROM EmailMessage WHERE Incoming = true
-    AND Parent.OwnerId = '${sf.session.sf_user_id}' AND CreatedDate > ${since.toISOString()} ORDER BY CreatedDate ASC LIMIT ${max}`, max);
+    AND Parent.OwnerId = '${sf.session.sf_user_id}' AND CreatedDate > ${since.toISOString()}${await notQuiet(sf)}
+    ORDER BY CreatedDate ASC LIMIT ${max}`, max);
 }
 
 // still-unread emails among ids (a snooze that ends only re-alerts what wasn't read meanwhile)

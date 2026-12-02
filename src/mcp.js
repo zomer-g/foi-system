@@ -163,7 +163,7 @@ const TOOLS = [
   { name: 'intake', title: 'קליטה', description: 'Incoming FOI-related mail not yet linked to its request (the router could not match it).',
     inputSchema: obj({ scope: SCOPE }), annotations: READ,
     run: (a, { sf }) => data.intake(sf, { scope: a.scope || 'all' }) },
-  { name: 'inbox', title: 'דואר נכנס', description: 'Incoming email on my cases, newest first (40).',
+  { name: 'inbox', title: 'דואר נכנס', description: 'Incoming email on my cases, newest first (40). The courts\' automatic privilege-level notices ("עדכונים", category Confidentiality_Notice) are left out unless that category is asked for; they never appear in alerts.',
     inputSchema: obj({ unread: { type: 'boolean' }, scope: SCOPE, category: { type: 'string', enum: ['FOI', 'Inquiry', 'Confidentiality_Notice', 'Spam', 'none'] }, before: str('ISO datetime, for the next page') }), annotations: READ,
     run: (a, { sf }) => data.inbox(sf, { unread: a.unread ? '1' : '', scope: a.scope, category: a.category, before: a.before }) },
   { name: 'get_case', title: 'תיק', description: 'One case with its request family (root, replies), every email (metadata) and file.',

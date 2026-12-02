@@ -203,6 +203,7 @@ htl.org.il → the HTL process; otherwise a personal request. Org-wide address `
 | Email-to-Case | addresses like foi@htl.org.il, odatasup, the Tolaat mailbox open a Case per incoming mail. Owner = the receiving mailbox's user |
 | `HtlEmailMessageTrigger` → `HtlEmailRouter` | links replies to requests (reference numbers, subject, sender domain), sets `HTL_Email_Type__c`, request dates and status by the same rules as manual linking (`applyToRequest` / `applyToZomerRequest`) |
 | `HtlMailClassifier` | octopus-owned incoming root Cases → category by Custom Metadata `HTL_Mail_Rule__mdt` (Sort_Order, first match wins). Inquiry → generalRT open; Confidentiality_Notice → TollatRT closed; Spam → closed |
+| `HtlQuietMailTrigger` → `HtlQuietMail` | (2.12.2026) the courts' "שינוי רמת החסיון" notices (`@court.gov.il`, hundreds a month, each arrives in two mailboxes) in mailboxes the router doesn't handle (תולעת המשפט): the Case that mail opened → Confidentiality_Notice, TollatRT, closed (Status in a Queueable, like the router). `HtlQuietMailBatch(dryRun)` reclassifies saved ones. Separate trigger, so no deadline-job pause |
 | `HtlDeadlineJob` | daily 07:00 deadline check. **Deploying HtlEmailRouter/HtlMailClassifier needs this job aborted and rescheduled** (`htl-process/schedule-deadline-job.apex`) |
 | Flow `HTL_Case_Draft_Only_Manual` | manual requestRT Case starts as טיוטה; E2C / bulk Cases start as New |
 | Flow `HTL_Draft_Submitted_On_Email` | an outgoing email to the Case's ContactEmail moves טיוטה → New |
@@ -250,6 +251,10 @@ open cases, split by `data.workspaceOf` (request record type, a linked reply, or
 (Status=Completed) or snooze (ActivityDate). "לשלוח בקשה לאישור קבלה" opens the composer with template 10
 (`#/case/<id>?compose=receipt`), "חלף המועד" the 08 reminder / 09 pre-petition. `#/tasks` lists all my open Tasks (no
 "Email: …" logs). Cached 60 s (`/api/alerts`); actions go through `POST /api/alerts/act`.
+
+**Quiet mail "עדכונים" (2.12.2026).** Mail on a Case of category `Confidentiality_Notice` (`data.QUIET`) is kept in Salesforce
+but never in the inbox's default view, the alerts, the unread badge or push (`newMail`); the MCP `inbox`/`alerts` tools follow.
+The inbox chip "עדכונים" lists it, with a "כל התיבות" scope (most copies sit in the תולעת המשפט mailbox).
 
 Request reminders (built 15.11.2026, `data.requestReminders`): worked out from the record on every alerts load, only on the
 user's own requests (OwnerId; an admin would otherwise get both הצלחה's and התמנון's): **receipt** = request

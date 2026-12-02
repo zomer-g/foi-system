@@ -173,9 +173,15 @@ async function inboxView(q) {
   for (const k of ['unread', 'category', 'scope']) if (q.has(k)) inboxState[k] = q.get(k);
   render(view, h`${generalTabs('inbox')}
     ${chips(inboxState, 'unread', [['1', 'לא נקראו'], ['', 'הכל']])}
-    ${chips(inboxState, 'category', [['', 'כל הסוגים'], ['FOI', 'בקשות מידע'], ['Inquiry', 'פניות'], ['Confidentiality_Notice', 'חיסיון'], ['none', 'לא מסווג'], ['Spam', 'ספאם']])}
+    ${chips(inboxState, 'category', [['', 'כל הסוגים'], ['FOI', 'בקשות מידע'], ['Inquiry', 'פניות'], ['none', 'לא מסווג'], ['Spam', 'ספאם'], ['Confidentiality_Notice', 'עדכונים']])}
+    ${inboxState.category === 'Confidentiality_Notice' ? h`${chips(inboxState, 'scope', [['mine', 'שלי'], ['all', 'כל התיבות']])}
+      <p class="muted">עדכונים מבתי המשפט על שינוי רמת החיסיון של תיקים. נשמרים ב-Salesforce בשקט: בלי התראות, ולא בדואר הנכנס.</p>` : ''}
     <div data-list>${skeleton()}</div>`);
-  bindChips(view, inboxState, () => inboxView(new URLSearchParams()));
+  // the "all mailboxes" choice belongs to the updates view only: leaving it returns the inbox to my own mail
+  bindChips(view, inboxState, () => {
+    if (inboxState.category !== 'Confidentiality_Notice') inboxState.scope = 'mine';
+    inboxView(new URLSearchParams());
+  });
   await loadInbox($('[data-list]', view), null);
 }
 
