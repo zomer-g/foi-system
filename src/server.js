@@ -401,6 +401,7 @@ async function api(req, res, p, url) {
     if (req.method === 'GET' && p === '/api/inbox/count') return json(res, 200, await data.unreadCount(sf));
     if (req.method === 'GET' && p === '/api/cases') return json(res, 200, await data.cases(sf, q));
     if (req.method === 'GET' && p === '/api/deadlines') return json(res, 200, await data.deadlines(sf, q));
+    if (req.method === 'GET' && p === '/api/foi/control') return json(res, 200, await data.control(sf, q));
     if (req.method === 'GET' && p === '/api/intake') return json(res, 200, await data.intake(sf, q));
     if (req.method === 'GET' && p === '/api/intake/count') return json(res, 200, await data.intakeCount(sf));
     if (req.method === 'GET' && p === '/api/search') return json(res, 200, await data.search(sf, q));

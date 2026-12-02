@@ -355,3 +355,31 @@ button.row.pick.on { background: var(--accent-soft); box-shadow: inset -4px 0 0 
 .file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .file-btn.busy { opacity: .6; pointer-events: none; }
 @media (max-width: 600px) { .otab { max-width: 170px; } }
+
+/* control screen: the requests Gantt (public/control.js): a fixed column of labels and a scrolling column of tracks */
+.gantt { display: flex; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); margin-top: 8px; overflow: hidden; }
+.g-labels { flex: 0 0 250px; min-width: 0; border-inline-end: 1px solid var(--line); }
+.g-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.g-tracks { min-width: 100%; }
+.g-cell { display: block; height: 66px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.g-cell:last-child { border-bottom: 0; }
+.g-cell.g-head { height: 26px; }
+.g-cell.hover { background: var(--accent-soft); }
+.g-label { padding: 6px 10px; overflow: hidden; }
+.g-subj, .g-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-subj { font-weight: 600; font-size: 14px; }
+.g-track { position: relative; }
+.g-month { position: absolute; top: 4px; font-size: 11px; color: var(--muted); padding-inline-start: 3px; border-inline-start: 1px solid var(--line); height: 18px; }
+.g-seg { position: absolute; top: 24px; height: 14px; border-radius: 3px; }
+.g-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: .7; z-index: 1; }
+.g-deadline { position: absolute; top: 6px; font-size: 12px; line-height: 1; color: var(--bad); transform: translateX(50%); z-index: 1; }
+.st-waiting { background: #f59e0b; } .st-receipt { background: #3b82f6; } .st-extB { background: #8b5cf6; } .st-extC { background: #6d28d9; }
+.st-third { background: #0d9488; } .st-thirdDone { background: #2dd4bf; } .st-decided { background: #22c55e; } .st-delivered { background: #15803d; }
+.st-closed { background: #9ca3af; }
+.g-seg.overdue { background-image: repeating-linear-gradient(135deg, var(--bad) 0 5px, transparent 5px 9px); outline: 1px solid var(--bad); }
+.tag.st-waiting, .tag.st-receipt, .tag.st-extB, .tag.st-extC, .tag.st-third, .tag.st-thirdDone, .tag.st-decided, .tag.st-delivered, .tag.st-closed { color: #fff; border-color: transparent; }
+.g-stages .chip[class*=st-]:not(.on) { background: var(--card); }
+.g-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 2px; color: var(--muted); }
+.g-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.g-legend .g-seg { position: static; display: inline-block; width: 18px; height: 10px; }
+@media (max-width: 640px) { .g-labels { flex-basis: 150px; } }

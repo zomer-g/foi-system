@@ -227,6 +227,23 @@ export async function deadlines(sf, q) {
   return { due, scheduled };
 }
 
+// The control screen (#/foi/control): every sent request with the dates of its stages, for the Gantt (public/gantt.js
+// draws the stages). "open" = the open ones; "recent" = also those closed in the last 90 days.
+export const CONTROL_FIELDS = ['Id', 'CaseNumber', 'Subject', 'Status', 'IsClosed', 'ClosedDate', 'Account.Name', 'Owner.Name',
+  'Request_d__c', 'Receipt_d__c', 'EB_d__c', 'EC_d__c', 'ETA_d__c', 'ETC_d__c', 'HTL_3P_Accepted_d__c', 'Approve_d__c', 'Del_d__c',
+  'HTL_Legal_Deadline__c', 'HTL_Days_Left__c', 'HTL_Deadline_Status__c'];
+const CONTROL_MAX = 400;
+export async function control(sf, q) {
+  const f = await pick(sf, CONTROL_FIELDS);
+  if (!f.includes('Request_d__c')) return { items: [], hidden: true };
+  const where = [`ParentId = null`, `Request_d__c != null`, `RecordType.DeveloperName IN ${REQUEST_RTS}`, `Status NOT IN ('${DRAFT}', '${SCHEDULED}')`];
+  if (f.includes('HTL_Mail_Category__c')) where.push(`(HTL_Mail_Category__c = null OR HTL_Mail_Category__c = 'FOI')`);
+  where.push(q.status === 'recent' ? `(IsClosed = false OR ClosedDate = LAST_N_DAYS:90)` : `IsClosed = false`);
+  const items = await sf.query(`SELECT ${f.join(', ')} FROM Case WHERE ${where.join(' AND ')}${scopeClause(sf, q.scope)}
+    ORDER BY Request_d__c DESC LIMIT ${CONTROL_MAX}`, CONTROL_MAX);
+  return { items, truncated: items.length >= CONTROL_MAX };
+}
+
 // One case with its request family (the root request, its replies and their replies), all their emails and files.
 export async function caseDetail(sf, caseId) {
   const f = await pick(sf, DETAIL_FIELDS);

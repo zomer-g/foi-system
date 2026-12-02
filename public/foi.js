@@ -7,11 +7,13 @@ import {
   catTag, toast, mailFrame, skeleton, empty, caseRow, tabBar, chips, bindChips, pagedList, openLink,
 } from './lib.js';
 import { petitionHub } from './petition.js';
+import { controlView } from './control.js';
 
 export const foiTabs = (active) => tabBar([
   ['alerts', '#/foi/alerts', 'התראות', raw('<b class="badge" data-alerts-foi hidden></b>')],
   ['new', '#/foi/new', 'בקשה חדשה'],
   ['requests', '#/foi/requests', 'בקשות קיימות'],
+  ['control', '#/foi/control', 'בקרה'],
   ['intake', '#/foi/intake', 'קליטה', raw('<b class="badge" data-intake hidden></b>')],
   ['petition', '#/foi/petition', 'עתירה'],
   ['search', '#/foi/search', 'חיפוש'],
@@ -28,6 +30,7 @@ export async function route(parts, q) {
   const [, page, sub, extra] = parts;
   if (!page || page === 'requests') return requestsView();
   if (page === 'intake') return intakeView();
+  if (page === 'control') return controlView(foiTabs('control'));
   if (page === 'petition') return petitionHub(foiTabs('petition'));
   if (page === 'new' && !sub) return newHub();
   if (page === 'new' && (sub === 'single' || sub === 'bulk')) return composerView(sub, q);
