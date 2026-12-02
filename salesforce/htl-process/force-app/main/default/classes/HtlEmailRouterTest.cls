@@ -291,6 +291,13 @@ private class HtlEmailRouterTest {
         // "בקשתך התקבלה" בלי הקשר של קליטה עשויה להיות החלטה, ולכן לא נחשבת אישור קבלה
         System.assert(!Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('בקשתך התקבלה במלואה ומצורפים הקבצים').find());
         System.assert(Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('פנייתך לקבלת מידע בנושא מפות התקבלה והועברה לטיפול הגורמים המקצועיים במשרד.').find());
+        System.assert(Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('מאשרת את קבלת הפניה בתחום חופש המידע היום').find());
+        // אישור על מייל בהמשך התכתבות אינו אישור קבלה של הבקשה
+        System.assert(!Pattern.compile(HtlEmailRouter.RECEIPT_BODY).matcher('אנו מאשרים את קבלת המייל שלך מיום 10.11.2026').find());
+        // אישור קבלה שממשיך ב"להלן תשובתנו" הוא מענה, לא אישור קבלה
+        EmailMessage answer = new EmailMessage(Subject = 'RE: בקשת חופש מידע - נושא', FromAddress = 'foi@example.gov.il',
+            TextBody = 'בקשתכם התקבלה במשרדנו והועברה לטיפול. ולהלן תשובתנו: התשלום מחולק לפי קטגוריות.');
+        System.assertEquals(HtlEmailRouter.T_OTHER, HtlEmailRouter.classifyFull(answer));
 
         Id zomer = HtlEmailRouter.zomerUserId();
         if (zomer == null) return;
